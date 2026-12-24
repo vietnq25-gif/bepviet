@@ -207,33 +207,61 @@ h1,h2,h3{font-family:'Bricolage Grotesque',sans-serif!important}
 .hero h1{color:#ffc233;font-size:clamp(2.4rem,6vw,5rem);line-height:1.1}
 .hero p{color:#fff;font-size:1.2rem}
 [data-testid="stImage"] img{border-radius:80px 80px 12px 12px}
+[data-testid="stSidebar"]{background:#0f3d2e}
+[data-testid="stSidebar"] :is(h2,p,label){color:#f4fbf1}
+[data-testid="stSidebar"] input{color:#14281f}
+.brand{padding:18px;border-radius:20px 20px 60px 20px;background:#ffc233;margin-bottom:12px}
+[data-testid="stSidebar"] .brand :is(b,p){color:#0f3d2e;margin:0}
+.brand b{font:800 2rem 'Bricolage Grotesque',sans-serif}
+[data-testid="stSidebar"] button{border-radius:999px;border:1px solid #ffffff33;background:transparent;justify-content:flex-start;padding-left:18px}
+[data-testid="stSidebar"] button:hover{background:#ffffff1f;border-color:#ffc233}
+[data-testid="stSidebar"] button[kind="primary"]{background:#e4432d;border-color:#e4432d}
+[data-testid="stSidebar"] [data-testid="stTextInput"] button{border:0;padding:0 8px}
+[data-testid="stSidebar"] [data-testid="stTextInput"] button *{color:#14281f}
 </style>""", unsafe_allow_html=True)
 db.init()
 st.session_state.setdefault("cart", {})
 st.session_state.setdefault("user", None)
 
-with st.sidebar:
-    st.title("Bếp Việt 🍜")
-    pages = {"Thực đơn": page_menu, "Giỏ hàng": page_cart, "Đơn của tôi": page_orders,
-             "Chatbot": page_chat, "Quản trị": page_admin}
-    page = st.radio("Trang", list(pages), label_visibility="collapsed")
-    st.caption(f"Trong giỏ: {sum(st.session_state.cart.values())} món")
-    st.divider()
-    if st.session_state.user:
-        st.write(f"Xin chào, {st.session_state.user}")
-        if st.button("Đăng xuất"):
-            st.session_state.clear()
-            st.rerun()
-    else:
-        u = st.text_input("Tên đăng nhập").strip()
-        p = st.text_input("Mật khẩu", type="password")
-        a, b = st.columns(2)
-        signin, signup = a.button("Đăng nhập"), b.button("Đăng ký")
-        if signin or signup:
-            err = db.register(u, p) if signup else db.login(u, p)
+PAGES = {"Thực đơn": (page_menu, "restaurant_menu"), "Giỏ hàng": (page_cart, "shopping_bag"),
+         "Đơn của tôi": (page_orders, "receipt_long"), "Chatbot": (page_chat, "forum"),
+         "Quản trị": (page_admin, "lock")}
+st.session_state.setdefault("page", "Thực đơn")
+
+def go(name):
+    st.session_state.page = name
+
+def auth_form(key, label, action):
+    with st.form(key, border=False):
+        u = st.text_input("Tên đăng nhập", key=key + "u").strip()
+        p = st.text_input("Mật khẩu", type="password", key=key + "p")
+        if st.form_submit_button(label, use_container_width=True):
+            err = action(u, p)
             if err:
                 st.error(err)
             else:
                 st.session_state.user = u
                 st.rerun()
-pages[page]()
+
+with st.sidebar:
+    st.markdown("<div class='brand'><b>Bếp Việt 🍜</b><p>Nóng hổi, giao tận tay</p></div>",
+                unsafe_allow_html=True)
+    count = sum(st.session_state.cart.values())
+    for name, (_, icon) in PAGES.items():
+        label = f"{name} ({count})" if name == "Giỏ hàng" and count else name
+        st.button(label, key="nav" + name, icon=f":material/{icon}:", on_click=go, args=(name,),
+                  type="primary" if st.session_state.page == name else "secondary",
+                  use_container_width=True)
+    st.divider()
+    if st.session_state.user:
+        st.markdown(f"**Xin chào, {st.session_state.user}** 👋")
+        if st.button("Đăng xuất", icon=":material/logout:", use_container_width=True):
+            st.session_state.clear()
+            st.rerun()
+    else:
+        t1, t2 = st.tabs(["Đăng nhập", "Đăng ký"])
+        with t1:
+            auth_form("in", "Đăng nhập", db.login)
+        with t2:
+            auth_form("up", "Tạo tài khoản", db.register)
+PAGES[st.session_state.page][0]()
