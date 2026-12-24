@@ -1,93 +1,195 @@
-"""Database (SQLite) + bảo mật."""
-import base64, hashlib, hmac, os, sqlite3, time
-from contextlib import contextmanager
+"""Supabase backend for the existing Bep Viet Streamlit app.
+
+Keeps the db.py function interface used by app.py:
+secret, init, register, login, cipher, add_order, orders,
+update_order, points.
+
+Requires Streamlit Secrets:
+SUPABASE_URL = "https://....supabase.co"
+SUPABASE_SECRET_KEY = "sb_secret_..."
+SECRET_KEY = "... existing Fernet seed ..."
+
+The Supabase secret key is server-only and bypasses RLS. Never expose it
+in browser code, screenshots, logs, or GitHub source files.
+"""
+
+import base64
+import hashlib
+import hmac
+import os
+import time
+
 import streamlit as st
 from cryptography.fernet import Fernet
+from supabase import create_client
 
-DB = "bepviet.db"
 
 def secret(key):
+    """Read a value from Streamlit Community Cloud Secrets."""
     try:
         return st.secrets[key]
     except Exception:
         return None
 
-@contextmanager
-def conn():
-    c = sqlite3.connect(DB, timeout=10)
-    c.row_factory = sqlite3.Row
-    try:
-        with c:
-            yield c
-    finally:
-        c.close()
+
+@st.cache_resource
+def _supabase_client():
+    url = secret("SUPABASE_URL")
+    key = secret("SUPABASE_SECRET_KEY")
+    if not url or not key:
+        raise RuntimeError(
+            "Thiếu SUPABASE_URL hoặc SUPABASE_SECRET_KEY trong Streamlit Secrets."
+        )
+    return create_client(url, key)
+
 
 def init():
-    with conn() as c:
-        c.executescript("""
-        CREATE TABLE IF NOT EXISTS users(
-          username TEXT PRIMARY KEY, salt BLOB, pw BLOB,
-          fails INTEGER DEFAULT 0, locked REAL DEFAULT 0, points INTEGER DEFAULT 0);
-        CREATE TABLE IF NOT EXISTS orders(
-          id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT, items TEXT,
-          total INTEGER, method TEXT, phone TEXT, address TEXT, note TEXT,
-          bank TEXT, holder TEXT, acc_last4 TEXT, acc_enc BLOB,
-          paid INTEGER DEFAULT 0, status TEXT DEFAULT 'Chờ xác nhận',
-          created TEXT DEFAULT (datetime('now','+7 hours')));
-        """)
-
-def _hash(pw, salt):
-    return hashlib.pbkdf2_hmac("sha256", pw.encode(), salt, 600_000)
-
-def register(user, pw):
-    if len(user) < 3 or len(pw) < 8:
-        return "Tên đăng nhập tối thiểu 3 ký tự, mật khẩu tối thiểu 8 ký tự."
-    salt = os.urandom(16)
+    """Check that the compatibility tables exist and the backend can reach them."""
     try:
-        with conn() as c:
-            c.execute("INSERT INTO users(username,salt,pw) VALUES(?,?,?)", (user, salt, _hash(pw, salt)))
-    except sqlite3.IntegrityError:
-        return "Tên đăng nhập đã tồn tại."
+        _supabase_client().table("bv_app_users").select("username").limit(1).execute()
+        _supabase_client().table("bv_app_orders").select("id").limit(1).execute()
+    except Exception as exc:
+        raise RuntimeError(
+            "Không truy cập được bảng bv_app_users/bv_app_orders. "
+            "Hãy chạy file bepviet_app_compat.sql trong Supabase và kiểm tra Secrets. "
+            f"Chi tiết: {exc}"
+        ) from exc
 
-def login(user, pw):
-    with conn() as c:
-        u = c.execute("SELECT * FROM users WHERE username=?", (user,)).fetchone()
-        if u and u["locked"] > time.time():
-            return "Sai quá nhiều lần. Thử lại sau 5 phút."
-        if u and hmac.compare_digest(u["pw"], _hash(pw, u["salt"])):
-            c.execute("UPDATE users SET fails=0 WHERE username=?", (user,))
-            return None
-        if u:
-            fails = u["fails"] + 1
-            c.execute("UPDATE users SET fails=?, locked=? WHERE username=?",
-                      (fails % 5, time.time() + 300 if fails >= 5 else 0, user))
+
+def _hash(password, salt_bytes):
+    return hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt_bytes, 600_000).hex()
+
+
+def register(user, password):
+    user = (user or "").strip()
+    if len(user) < 3 or len(password) < 8:
+        return "Tên đăng nhập tối thiểu 3 ký tự, mật khẩu tối thiểu 8 ký tự."
+
+    salt_bytes = os.urandom(16)
+    row = {
+        "username": user,
+        "salt": salt_bytes.hex(),
+        "password_hash": _hash(password, salt_bytes),
+        "fails": 0,
+        "locked_until": 0,
+        "points": 0,
+    }
+    try:
+        _supabase_client().table("bv_app_users").insert(row).execute()
+        return None
+    except Exception as exc:
+        message = str(exc).lower()
+        if "23505" in message or "duplicate key" in message or "already exists" in message:
+            return "Tên đăng nhập đã tồn tại."
+        raise
+
+
+def login(user, password):
+    user = (user or "").strip()
+    response = (
+        _supabase_client()
+        .table("bv_app_users")
+        .select("username,salt,password_hash,fails,locked_until")
+        .eq("username", user)
+        .limit(1)
+        .execute()
+    )
+    rows = response.data or []
+    if not rows:
+        return "Sai tên đăng nhập hoặc mật khẩu."
+
+    account = rows[0]
+    now = time.time()
+    if float(account.get("locked_until") or 0) > now:
+        return "Sai quá nhiều lần. Thử lại sau 5 phút."
+
+    try:
+        salt_bytes = bytes.fromhex(account["salt"])
+    except (TypeError, ValueError, KeyError):
+        return "Thông tin tài khoản không hợp lệ. Vui lòng liên hệ quản trị viên."
+
+    valid = hmac.compare_digest(
+        account["password_hash"], _hash(password, salt_bytes)
+    )
+    if valid:
+        _supabase_client().table("bv_app_users").update(
+            {"fails": 0, "locked_until": 0}
+        ).eq("username", user).execute()
+        return None
+
+    fails = int(account.get("fails") or 0) + 1
+    _supabase_client().table("bv_app_users").update(
+        {
+            "fails": fails % 5,
+            "locked_until": now + 300 if fails >= 5 else 0,
+        }
+    ).eq("username", user).execute()
     return "Sai tên đăng nhập hoặc mật khẩu."
 
-def cipher():
-    k = secret("SECRET_KEY")
-    return Fernet(base64.urlsafe_b64encode(hashlib.sha256(k.encode()).digest())) if k else None
 
-def add_order(**o):
-    acc = o.pop("account", "")
-    f = cipher()
-    o["acc_last4"] = acc[-4:]
-    o["acc_enc"] = f.encrypt(acc.encode()) if f and acc else None
-    with conn() as c:
-        cur = c.execute(f"INSERT INTO orders({','.join(o)}) VALUES({','.join('?' * len(o))})", list(o.values()))
-        return cur.lastrowid
+def cipher():
+    key = secret("SECRET_KEY")
+    if not key:
+        return None
+    derived = hashlib.sha256(str(key).encode("utf-8")).digest()
+    return Fernet(base64.urlsafe_b64encode(derived))
+
+
+def add_order(**order):
+    payload = dict(order)
+    account_number = str(payload.pop("account", "") or "")
+    fernet = cipher()
+
+    payload["acc_last4"] = account_number[-4:]
+    payload["acc_enc"] = (
+        fernet.encrypt(account_number.encode("utf-8")).decode("ascii")
+        if fernet and account_number
+        else None
+    )
+
+    response = _supabase_client().table("bv_app_orders").insert(payload).execute()
+    if not response.data:
+        raise RuntimeError("Supabase không trả về mã đơn hàng.")
+    return response.data[0]["id"]
+
 
 def orders(user=None):
-    with conn() as c:
-        q = "SELECT * FROM orders" + (" WHERE username=?" if user else "") + " ORDER BY id DESC"
-        return [dict(r) for r in c.execute(q, (user,) if user else ())]
+    query = _supabase_client().table("bv_app_orders").select("*").order("id", desc=True)
+    if user:
+        query = query.eq("username", user)
+    response = query.execute()
 
-def update_order(oid, status, paid):
-    with conn() as c:
-        old = c.execute("SELECT * FROM orders WHERE id=?", (oid,)).fetchone()
-        c.execute("UPDATE orders SET status=?, paid=? WHERE id=?", (status, int(paid), oid))
-        if status == "Hoàn thành" and old["status"] != "Hoàn thành":
-            c.execute("UPDATE users SET points=points+? WHERE username=?", (old["total"] // 10000, old["username"]))
+    result = []
+    for source in response.data or []:
+        row = dict(source)
+        row["paid"] = 1 if row.get("paid") else 0
+        # app.py đang gọi Fernet.decrypt(acc_enc) với bytes như SQLite cũ.
+        if row.get("acc_enc"):
+            row["acc_enc"] = row["acc_enc"].encode("ascii")
+        result.append(row)
+    return result
+
+
+def update_order(order_id, status, paid):
+    response = (
+        _supabase_client()
+        .table("bv_app_orders")
+        .update({"status": status, "paid": bool(paid)})
+        .eq("id", int(order_id))
+        .execute()
+    )
+    if not response.data:
+        raise ValueError("Không tìm thấy đơn hàng để cập nhật.")
+
 
 def points(user):
-    with conn() as c:
-        return c.execute("SELECT points FROM users WHERE username=?", (user,)).fetchone()[0]
+    response = (
+        _supabase_client()
+        .table("bv_app_users")
+        .select("points")
+        .eq("username", user)
+        .limit(1)
+        .execute()
+    )
+    rows = response.data or []
+    return int(rows[0]["points"]) if rows else 0
