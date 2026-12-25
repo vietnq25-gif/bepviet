@@ -41,12 +41,31 @@ def add(name):
     st.session_state.cart[name] = st.session_state.cart.get(name, 0) + 1
     st.toast(f"Đã thêm {name}")
 
+
 def card(name, col, key):
     cat, price, kcal, allergy, img = MENU[name]
+
     with col.container(border=True):
-st.image(img, use_container_width=True)        st.markdown(f"**{name}**  \n:red[**{money(price)}**] · {kcal} kcal")
-        st.caption(f"Có: {allergy}" if allergy else "Không chứa dị ứng phổ biến đã khai báo")
-        st.button("Thêm vào giỏ", key=key + name, on_click=add, args=(name,), use_container_width=True)
+        st.image(img, use_container_width=True)
+
+        st.markdown(
+            f"**{name}**  \n:red[**{money(price)}**] · {kcal} kcal"
+        )
+
+        st.caption(
+            f"Có: {allergy}"
+            if allergy
+            else "Không chứa dị ứng phổ biến đã khai báo"
+        )
+
+        st.button(
+            "Thêm vào giỏ",
+            key=key + name,
+            on_click=add,
+            args=(name,),
+            use_container_width=True
+        )
+
 
 def grid(names, key):
     for i in range(0, len(names), 3):
