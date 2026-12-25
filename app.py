@@ -7,18 +7,8 @@ import db
 
 OWNER = {"bank": "VCB", "name": "NGUYEN QUOC VIET", "acc": "9934774656"}
 IMG = "https://images.unsplash.com/photo-{}?w=600&h=450&fit=crop&q=80"
-# tên: (loại, giá, kcal, dị ứng, ảnh)
-MENU = {
-    "Phở bò tái": ("Món chính", 55000, 450, "", "1582878826629-29b7ad1cdc43"),
-    "Burger bò phô mai": ("Món chính", 69000, 650, "gluten,sữa", "1568901346375-23c9450c58cd"),
-    "Pizza Margherita": ("Món chính", 99000, 800, "gluten,sữa", "1513104890138-7c749659a591"),
-    "Sushi tổng hợp": ("Món chính", 119000, 500, "hải sản", "1579871494447-9811cf80d66c"),
-    "Salad bowl": ("Healthy", 59000, 320, "", "1546069901-ba9599a7e63c"),
-    "Cà phê sữa đá": ("Đồ uống", 29000, 180, "sữa", "1461023058943-07fcbe16d735"),
-    "Trà sữa trân châu": ("Đồ uống", 39000, 380, "sữa", "1558857563-b371033873b8"),
-    "Nước cam ép": ("Đồ uống", 35000, 120, "", "1621506289937-a8e4df240d0b"),
-    "Donut": ("Tráng miệng", 25000, 300, "gluten,sữa,trứng", "1551024601-bec78aea704b"),
-}
+ # Thuc don se duoc tai tu Supabase
+MENU = {}
 BANKS = ["Vietcombank", "VietinBank", "BIDV", "Agribank", "Techcombank", "MB Bank", "ACB", "VPBank",
          "TPBank", "Sacombank", "HDBank", "VIB", "SHB", "SeABank", "OCB", "MSB", "Eximbank",
          "LPBank", "Nam A Bank", "ABBANK", "PVcomBank", "BaoVietBank", "VietABank", "Bac A Bank",
@@ -54,8 +44,7 @@ def add(name):
 def card(name, col, key):
     cat, price, kcal, allergy, img = MENU[name]
     with col.container(border=True):
-        st.image(IMG.format(img), use_container_width=True)
-        st.markdown(f"**{name}**  \n:red[**{money(price)}**] · {kcal} kcal")
+st.image(img, use_container_width=True)        st.markdown(f"**{name}**  \n:red[**{money(price)}**] · {kcal} kcal")
         st.caption(f"Có: {allergy}" if allergy else "Không chứa dị ứng phổ biến đã khai báo")
         st.button("Thêm vào giỏ", key=key + name, on_click=add, args=(name,), use_container_width=True)
 
@@ -220,6 +209,8 @@ h1,h2,h3{font-family:'Bricolage Grotesque',sans-serif!important}
 [data-testid="stSidebar"] [data-testid="stTextInput"] button *{color:#14281f}
 </style>""", unsafe_allow_html=True)
 db.init()
+# Lay thuc don tu Supabase
+MENU = db.menu()
 st.session_state.setdefault("cart", {})
 st.session_state.setdefault("user", None)
 
