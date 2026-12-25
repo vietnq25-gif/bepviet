@@ -193,3 +193,51 @@ def points(user):
     )
     rows = response.data or []
     return int(rows[0]["points"]) if rows else 0
+    
+def menu():
+    """Lay thuc don tu Supabase."""
+
+    client = _supabase_client()
+
+    # Lay danh muc
+    categories_response = (
+        client.table("bv_categories")
+        .select("id,name")
+        .eq("is_active", True)
+        .execute()
+    )
+
+    category_map = {
+        str(row["id"]): row["name"]
+        for row in (categories_response.data or [])
+    }
+
+    # Lay cac mon dang ban
+    items_response = (
+        client.table("bv_menu_items")
+        .select(
+            "name,category_id,price,calories,"
+            "allergens,image_url,is_available"
+        )
+        .eq("is_available", True)
+        .order("display_order")
+        .execute()
+    )
+
+    result = {}
+
+    for item in (items_response.data or []):
+        allergens = item.get("allergens") or []
+
+        result[item["name"]] = (
+            category_map.get(
+                str(item.get("category_id")), "Khác"
+            ),
+            int(round(float(item.get("price") or 0))),
+            int(item.get("calories") or 0),
+            ",".join(allergens),
+            item.get("image_url") or ""
+        )
+
+    return result
+
