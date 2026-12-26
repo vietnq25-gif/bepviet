@@ -197,7 +197,7 @@ def page_admin():
     pw, real = st.text_input("Mật khẩu chủ quán", type="password"), db.secret("ADMIN_PASSWORD")
     if not real or not hmac.compare_digest(pw.encode(), real.encode()):
         return st.info("Nhập đúng ADMIN_PASSWORD (cấu hình trong Secrets).")
-    rows = db.orders()
+    rows = db.orders(admin=True)
     if not rows:
         return st.info("Chưa có đơn.")
     df = pd.DataFrame(rows)
@@ -207,7 +207,7 @@ def page_admin():
     status = st.selectbox("Trạng thái", STATUS, index=STATUS.index(o["status"]), key=f"s{o['id']}")
     paid = st.checkbox("Đã nhận tiền", bool(o["paid"]), key=f"p{o['id']}")
     if st.button("Lưu"):
-        db.update_order(o["id"], status, paid)
+        db.update_order(o["id"], status, paid, admin=True)
         st.rerun()
     if o["acc_enc"] and db.cipher() and st.checkbox("Xem số TK khách để hoàn tiền"):
         st.code(db.cipher().decrypt(o["acc_enc"]).decode())
