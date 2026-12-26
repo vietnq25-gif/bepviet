@@ -1,4 +1,4 @@
-import hmac, random, re
+import random, re
 from urllib.parse import quote
 import pandas as pd
 import requests
@@ -194,10 +194,13 @@ def page_chat():
 
 def page_admin():
     st.header("Quản trị")
-    pw, real = st.text_input("Mật khẩu chủ quán", type="password"), db.secret("ADMIN_PASSWORD")
-    if not real or not hmac.compare_digest(pw.encode(), real.encode()):
-        return st.info("Nhập đúng ADMIN_PASSWORD (cấu hình trong Secrets).")
-    rows = db.orders(admin=True)
+    actor = st.session_state.user
+    role = db.user_role(actor) if actor else "customer"
+    if role not in {"admin", "staff"}:
+        return st.error("Bạn không có quyền truy cập khu vực quản trị.")
+
+    st.caption("Quyền hiện tại: " + ("Admin" if role == "admin" else "Nhân viên"))
+    rows = db.orders(actor=actor)
     if not rows:
         return st.info("Chưa có đơn.")
     df = pd.DataFrame(rows)
@@ -207,9 +210,9 @@ def page_admin():
     status = st.selectbox("Trạng thái", STATUS, index=STATUS.index(o["status"]), key=f"s{o['id']}")
     paid = st.checkbox("Đã nhận tiền", bool(o["paid"]), key=f"p{o['id']}")
     if st.button("Lưu"):
-        db.update_order(o["id"], status, paid, admin=True)
+        db.update_order(o["id"], status, paid, actor=actor)
         st.rerun()
-    if o["acc_enc"] and db.cipher() and st.checkbox("Xem số TK khách để hoàn tiền"):
+    if role == "admin" and o["acc_enc"] and db.cipher() and st.checkbox("Xem số TK khách để hoàn tiền"):
         st.code(db.cipher().decrypt(o["acc_enc"]).decode())
 
 st.set_page_config("Bếp Việt", "🍜", layout="wide")
@@ -239,6 +242,7 @@ db.init()
 MENU = db.menu()
 st.session_state.setdefault("cart", {})
 st.session_state.setdefault("user", None)
+st.session_state.setdefault("role", "customer")
 
 PAGES = {"Thực đơn": (page_menu, "restaurant_menu"), "Giỏ hàng": (page_cart, "shopping_bag"),
          "Đơn của tôi": (page_orders, "receipt_long"), "Chatbot": (page_chat, "forum"),
@@ -258,6 +262,7 @@ def auth_form(key, label, action):
                 st.error(err)
             else:
                 st.session_state.user = u
+                st.session_state.role = db.user_role(u)
                 st.rerun()
 
 with st.sidebar:
@@ -265,6 +270,8 @@ with st.sidebar:
                 unsafe_allow_html=True)
     count = sum(st.session_state.cart.values())
     for name, (_, icon) in PAGES.items():
+        if name == "Quản trị" and st.session_state.role not in {"admin", "staff"}:
+            continue
         label = f"{name} ({count})" if name == "Giỏ hàng" and count else name
         st.button(label, key="nav" + name, icon=f":material/{icon}:", on_click=go, args=(name,),
                   type="primary" if st.session_state.page == name else "secondary",
