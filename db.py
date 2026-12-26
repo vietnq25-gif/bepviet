@@ -153,10 +153,14 @@ def add_order(**order):
     return response.data[0]["id"]
 
 
-def orders(user=None):
+def orders(user=None, *, admin=False):
+    """Return only the signed-in user's orders, unless the server verified admin access."""
+    if not admin and not (isinstance(user, str) and user.strip()):
+        raise PermissionError("Chỉ chủ tài khoản mới được xem đơn của mình; xem toàn bộ đơn cần quyền Admin.")
+
     query = _supabase_client().table("bv_app_orders").select("*").order("id", desc=True)
-    if user:
-        query = query.eq("username", user)
+    if not admin:
+        query = query.eq("username", user.strip())
     response = query.execute()
 
     result = []
@@ -170,7 +174,15 @@ def orders(user=None):
     return result
 
 
-def update_order(order_id, status, paid):
+def update_order(order_id, status, paid, *, admin=False):
+    """Update an order only after the Streamlit server has verified the admin password."""
+    if not admin:
+        raise PermissionError("Chỉ Admin mới được cập nhật trạng thái hoặc thanh toán đơn hàng.")
+
+    allowed_statuses = {"Chờ xác nhận", "Đang chuẩn bị", "Đang giao", "Hoàn thành", "Đã hủy"}
+    if status not in allowed_statuses:
+        raise ValueError("Trạng thái đơn hàng không hợp lệ.")
+
     response = (
         _supabase_client()
         .table("bv_app_orders")

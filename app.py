@@ -5,7 +5,12 @@ import requests
 import streamlit as st
 import db
 
-OWNER = {"bank": "VCB", "name": "NGUYEN QUOC VIET", "acc": "9934774656"}
+OWNER = {
+    "bank": str(db.secret("BANK_CODE") or "").strip(),
+    "display": str(db.secret("BANK_DISPLAY_NAME") or "").strip(),
+    "name": str(db.secret("BANK_ACCOUNT_NAME") or "").strip(),
+    "acc": str(db.secret("BANK_ACCOUNT_NUMBER") or "").strip(),
+}
 IMG = "https://images.unsplash.com/photo-{}?w=600&h=450&fit=crop&q=80"
  # Thuc don se duoc tai tu Supabase
 MENU = {}
@@ -32,7 +37,7 @@ def qr_url(amount, info):
 def show_qr(oid, total):
     a, b = st.columns([1, 1])
     a.image(qr_url(total, f"BV{oid}"), width=320)
-    b.markdown(f"**Vietcombank**\n\nChủ TK: **{OWNER['name']}**\n\nSố TK:")
+    b.markdown(f"**{OWNER['display']}**\n\nChủ TK: **{OWNER['name']}**\n\nSố TK:")
     b.code(OWNER["acc"], language=None)
     b.markdown(f"Số tiền: **{money(total)}**\n\nNội dung: **BV{oid}**")
     b.caption("Quét bằng app ngân hàng, MoMo hoặc ZaloPay. Quán xác nhận sau khi nhận tiền.")
@@ -132,7 +137,9 @@ def page_cart():
         holder = st.text_input("Tên chủ tài khoản").upper().strip()
         account = st.text_input("Số tài khoản").strip()
     if st.button("Đặt hàng", type="primary"):
-        if not re.fullmatch(r"0\d{9}", phone) or not address.strip():
+        if transfer and not all(OWNER.get(k) for k in ("bank", "display", "name", "acc")):
+            st.error("Cửa hàng chưa cấu hình thông tin nhận chuyển khoản. Vui lòng chọn COD hoặc liên hệ cửa hàng.")
+        elif not re.fullmatch(r"0\d{9}", phone) or not address.strip():
             st.error("Nhập số điện thoại 10 số và địa chỉ.")
         elif transfer and not (bank and holder and re.fullmatch(r"\d{6,19}", account)):
             st.error("Chọn ngân hàng, nhập tên và số tài khoản (6–19 chữ số).")
@@ -190,7 +197,7 @@ def page_admin():
     pw, real = st.text_input("Mật khẩu chủ quán", type="password"), db.secret("ADMIN_PASSWORD")
     if not real or not hmac.compare_digest(pw.encode(), real.encode()):
         return st.info("Nhập đúng ADMIN_PASSWORD (cấu hình trong Secrets).")
-    rows = db.orders()
+    rows = db.orders(admin=True)
     if not rows:
         return st.info("Chưa có đơn.")
     df = pd.DataFrame(rows)
@@ -200,7 +207,7 @@ def page_admin():
     status = st.selectbox("Trạng thái", STATUS, index=STATUS.index(o["status"]), key=f"s{o['id']}")
     paid = st.checkbox("Đã nhận tiền", bool(o["paid"]), key=f"p{o['id']}")
     if st.button("Lưu"):
-        db.update_order(o["id"], status, paid)
+        db.update_order(o["id"], status, paid, admin=True)
         st.rerun()
     if o["acc_enc"] and db.cipher() and st.checkbox("Xem số TK khách để hoàn tiền"):
         st.code(db.cipher().decrypt(o["acc_enc"]).decode())
