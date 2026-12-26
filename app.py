@@ -210,7 +210,7 @@ def page_admin():
     status = st.selectbox("Trạng thái", STATUS, index=STATUS.index(o["status"]), key=f"s{o['id']}")
     paid = st.checkbox("Đã nhận tiền", bool(o["paid"]), key=f"p{o['id']}")
     if st.button("Lưu"):
-        db.update_order(o["id"], status, paid, admin=True)
+        db.update_order(o["id"], status, paid, actor=actor)
         st.rerun()
     if role == "admin" and o["acc_enc"] and db.cipher() and st.checkbox("Xem số TK khách để hoàn tiền"):
         st.code(db.cipher().decrypt(o["acc_enc"]).decode())
