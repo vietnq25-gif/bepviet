@@ -84,6 +84,37 @@ def register(user, password):
         raise
 
 
+def create_staff(actor, user, password):
+    """Create a Staff account; only an existing Admin may perform this action."""
+    if user_role(actor) != "admin":
+        raise PermissionError("Chỉ Admin mới được tạo tài khoản nhân viên.")
+
+    user = (user or "").strip()
+    if len(user) < 3:
+        return "Tên đăng nhập phải có ít nhất 3 ký tự."
+    if len(password or "") < 8:
+        return "Mật khẩu phải có ít nhất 8 ký tự."
+
+    salt_bytes = os.urandom(16)
+    row = {
+        "username": user,
+        "salt": salt_bytes.hex(),
+        "password_hash": _hash(password, salt_bytes),
+        "fails": 0,
+        "locked_until": 0,
+        "points": 0,
+        "role": "staff",
+    }
+    try:
+        _supabase_client().table("bv_app_users").insert(row).execute()
+        return None
+    except Exception as exc:
+        message = str(exc).lower()
+        if "23505" in message or "duplicate key" in message or "already exists" in message:
+            return "Tên đăng nhập đã tồn tại."
+        raise
+
+
 def login(user, password):
     user = (user or "").strip()
     response = (
