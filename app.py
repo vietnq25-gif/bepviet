@@ -5,6 +5,9 @@ import requests
 import streamlit as st
 import db
 
+if db.secret("DB_BACKEND") == "sqlite":
+    import db_sqlite as db
+
 OWNER = {
     "bank": str(db.secret("BANK_CODE") or "").strip(),
     "display": str(db.secret("BANK_DISPLAY_NAME") or "").strip(),
@@ -43,7 +46,7 @@ def show_qr(oid, total):
     b.caption("Quét bằng app ngân hàng, MoMo hoặc ZaloPay. Quán xác nhận sau khi nhận tiền.")
 
 def add(name):
-    st.session_state.cart[name] = st.session_state.cart.get(name, 0) + 1
+    st.session_state.cart[name] = min(st.session_state.cart.get(name, 0) + 1, 20)
     st.toast(f"Đã thêm {name}")
 
 
@@ -90,7 +93,7 @@ def page_menu():
             st.session_state.combo = random.choice(combos) if combos else ()
         combo = st.session_state.get("combo")
         if combo:
-            grid(list(combo), "spin")
+            grid([n for n in combo if n in MENU], "spin")
         elif combo == ():
             st.info("Chưa có combo phù hợp. Hãy tăng ngân sách hoặc bớt lọc dị ứng.")
     a, b, c = st.columns(3)
@@ -168,14 +171,16 @@ def page_orders():
 
 def reply(q):
     q = q.lower()
-    if re.search("đơn|giao", q):
+    for n, v in MENU.items():
+        if n.lower() in q:
+            return f"{n}: {money(v[1])}, {v[2]} kcal. Dị ứng: {v[3] or 'chưa ghi nhận'}."
+    if re.search(r"thực đơn|menu", q) and not re.search(r"\d", q):
+        return "Quán đang bán: " + ", ".join(MENU) + "."
+    if re.search(r"(?<!thực )\bđơn\b(?! giản)|\bgiao\b", q):
         o = db.orders(st.session_state.user) if st.session_state.user else []
         return f"Đơn BV{o[0]['id']}: {o[0]['status']}." if o else "Bạn đăng nhập và đặt đơn trước nhé."
     if re.search("thanh toán|chuyển khoản|qr", q):
         return "Quán nhận VietQR, chuyển khoản, COD và trả tại quầy."
-    for n, v in MENU.items():
-        if n.lower() in q:
-            return f"{n}: {money(v[1])}, {v[2]} kcal. Dị ứng: {v[3] or 'chưa ghi nhận'}."
     m = re.search(r"(\d+)\s*(k|nghìn|ngàn)", q)
     if m:
         ok = [n for n, v in MENU.items() if v[1] <= int(m[1]) * 1000]
@@ -226,7 +231,7 @@ def page_admin():
     if role == "admin":
         st.metric("Doanh thu đã thu", money(int(df.loc[(df.paid == 1) & (df.status != "Đã hủy"), "total"].sum())))
     # Staff không được xem doanh thu hoặc dữ liệu ngân hàng của khách hàng.
-    hidden_columns = ["acc_enc"]
+    hidden_columns = ["acc_enc", "points_awarded"]
     if role == "staff":
         hidden_columns += ["bank", "holder", "acc_last4"]
     st.dataframe(df.drop(columns=hidden_columns, errors="ignore"), hide_index=True)
@@ -269,6 +274,9 @@ db.init()
 # Lay thuc don tu Supabase
 MENU = db.menu()
 st.session_state.setdefault("cart", {})
+for _name in [n for n in st.session_state.cart if n not in MENU]:
+    del st.session_state.cart[_name]
+    st.toast(f"{_name} đã ngừng bán nên được bỏ khỏi giỏ")
 st.session_state.setdefault("user", None)
 st.session_state.setdefault("role", "customer")
 
