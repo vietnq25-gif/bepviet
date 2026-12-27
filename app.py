@@ -219,6 +219,60 @@ def page_admin():
                         st.success("Đã tạo tài khoản Staff. Hãy gửi tên đăng nhập và mật khẩu tạm thời cho nhân viên qua kênh riêng.")
                         st.rerun()
 
+
+        with st.expander("Quản lý tài khoản nhân viên", expanded=False):
+            staff_accounts = db.staff_accounts(actor)
+            if not staff_accounts:
+                st.info("Chưa có tài khoản Staff.")
+            else:
+                staff_names = [item["username"] for item in staff_accounts]
+                selected_staff = st.selectbox(
+                    "Chọn nhân viên",
+                    staff_names,
+                    key="manage_staff_selected"
+                )
+                selected_info = next(
+                    item for item in staff_accounts
+                    if item["username"] == selected_staff
+                )
+                active = selected_info.get("is_active") is not False
+                st.caption("Trạng thái: " + ("Đang hoạt động" if active else "Đã khóa"))
+                if active:
+                    if st.button("Khóa tài khoản nhân viên", key="disable_staff"):
+                        db.set_staff_active(actor, selected_staff, False)
+                        st.success("Đã khóa tài khoản nhân viên.")
+                        st.rerun()
+                else:
+                    if st.button("Mở khóa tài khoản nhân viên", key="enable_staff"):
+                        db.set_staff_active(actor, selected_staff, True)
+                        st.success("Đã mở khóa tài khoản nhân viên.")
+                        st.rerun()
+
+                with st.form("reset_staff_password_form", clear_on_submit=True):
+                    replacement_password = st.text_input(
+                        "Mật khẩu mới (tối thiểu 8 ký tự)",
+                        type="password"
+                    )
+                    replacement_confirm = st.text_input(
+                        "Nhập lại mật khẩu mới",
+                        type="password"
+                    )
+                    reset_submitted = st.form_submit_button(
+                        "Đặt lại mật khẩu",
+                        type="primary"
+                    )
+                if reset_submitted:
+                    if replacement_password != replacement_confirm:
+                        st.error("Hai mật khẩu không khớp.")
+                    else:
+                        try:
+                            db.reset_staff_password(
+                                actor, selected_staff, replacement_password
+                            )
+                            st.success("Đã đặt lại mật khẩu. Hãy gửi mật khẩu mới cho nhân viên qua kênh riêng.")
+                        except ValueError as exc:
+                            st.error(str(exc))
+
     rows = db.orders(actor=actor)
     if not rows:
         return st.info("Chưa có đơn.")
