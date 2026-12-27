@@ -26,6 +26,10 @@ Nhận chuyển khoản VietQR:
     BANK_ACCOUNT_NAME = "..."
     BANK_ACCOUNT_NUMBER = "..."
 
+Số điện thoại chatbot đưa cho khách (tùy chọn):
+
+    SHOP_PHONE = "..."
+
 ## Deploy
 share.streamlit.io → Create app → chọn repo, file `app.py` → Advanced settings → dán secrets → Deploy.
 

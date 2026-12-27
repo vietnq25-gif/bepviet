@@ -1,0 +1,129 @@
+"""Rule-based assistant: order, refund and menu questions.
+
+Read-only: it never cancels orders or moves money. `orders` must contain
+only the signed-in customer's orders, newest first.
+"""
+import re
+import unicodedata
+
+
+def plain(text):
+    """Lowercase without Vietnamese accents, so "hoan tien" also matches."""
+    text = unicodedata.normalize("NFD", text.lower().replace("đ", "d"))
+    return "".join(c for c in text if not unicodedata.combining(c))
+
+
+def money(x):
+    return f"{x:,}đ".replace(",", ".")
+
+
+def has(pattern, q):
+    return re.search(rf"\b(?:{pattern})\b", q) is not None
+
+
+HELP = ("Mình trả lời được về: trạng thái đơn (vd: BV12), hoàn tiền, hủy đơn, thanh toán, "
+        "đổi địa chỉ, thiếu/sai món, điểm thưởng, thực đơn và ngân sách (vd: 50k).")
+LOGIN = "Bạn đăng nhập ở thanh bên để mình xem đơn nhé."
+
+
+def paid_text(o):
+    if o["paid"]:
+        return "quán đã xác nhận nhận tiền"
+    return "quán chưa xác nhận nhận tiền"
+
+
+def refund(o, contact):
+    code = f"Đơn BV{o['id']}"
+    if not o["paid"]:
+        return (f"{code} ({o['status']}): {paid_text(o)}. Nếu bạn đã chuyển khoản, "
+                f"hãy giữ biên lai và {contact} để đối soát trước khi hoàn tiền.")
+    last4 = o.get("acc_last4")
+    account = f"tài khoản {o.get('bank', '')} đuôi {last4}" if last4 else "tài khoản bạn cung cấp"
+    if o["status"] == "Đã hủy":
+        return (f"{code} đã hủy và đã thanh toán {money(o['total'])}. Quán hoàn tiền thủ công "
+                f"vào {account}. Nếu chưa nhận được, hãy {contact}.")
+    return (f"{code} đã thanh toán và đang ở trạng thái '{o['status']}'. Muốn hoàn tiền, "
+            f"hãy {contact}; quán sẽ xem xét trước khi hoàn vào {account}.")
+
+
+def cancel(o, contact):
+    code = f"Đơn BV{o['id']}"
+    if o["status"] == "Đã hủy":
+        return f"{code} đã được hủy rồi."
+    if o["status"] == "Chờ xác nhận":
+        return f"{code} chưa được quán xác nhận. Hãy {contact} sớm để hủy."
+    return f"{code} đang ở trạng thái '{o['status']}' nên có thể không hủy được. Hãy {contact}."
+
+
+def order_reply(q, orders, points, contact):
+    """Return an answer for order-related questions, else None."""
+    code = re.search(r"\bbv\s*#?(\d+)", q)
+    is_refund = has("hoan tien|hoan lai|tra lai tien|refund", q)
+    is_cancel = has("huy", q)
+    is_problem = has("thieu|sai mon|nham mon|nguoi lanh|bi hong|bi do|khieu nai|phan anh", q)
+    is_change = has("doi (?:dia chi|so dien thoai|sdt|mon)|sua don|them mon vao don", q)
+    is_paid = has("thanh toan|chuyen khoan|tien", q) and has("chua|roi|da nhan|nhan duoc", q)
+    is_points = has("diem", q)
+    is_history = has("lich su|cac don|nhung don|may don|don cu", q)
+    q_no_menu = q.replace("thuc don", "")
+    is_order = code or has("don|giao|ship", q_no_menu)
+
+    if not any([is_refund, is_cancel, is_problem, is_change, is_paid, is_points,
+                is_history, is_order]):
+        return None
+    if orders is None:
+        return LOGIN
+    if is_points:
+        return f"Bạn đang có {points} điểm. Điểm được cộng khi đơn hoàn thành."
+    if not orders:
+        return "Bạn chưa có đơn nào."
+
+    order = orders[0]
+    if code:
+        order = next((o for o in orders if o["id"] == int(code[1])), None)
+        if not order:
+            return f"Mình không thấy đơn BV{code[1]} trong tài khoản của bạn."
+
+    if is_refund:
+        if not code:  # prefer a paid order that was cancelled
+            order = next((o for o in orders if o["paid"] and o["status"] == "Đã hủy"), order)
+        return refund(order, contact)
+    if is_cancel:
+        return cancel(order, contact)
+    if is_problem:
+        return (f"Xin lỗi bạn. Hãy chụp ảnh món, ghi mã BV{order['id']} và {contact} "
+                "để quán xử lý.")
+    if is_change:
+        return f"Chatbot không sửa được đơn. Hãy {contact} và đọc mã BV{order['id']}."
+    if is_paid:
+        return f"Đơn BV{order['id']} ({money(order['total'])}): {paid_text(order)}."
+    if is_history:
+        return "Đơn gần đây:\n" + "\n".join(
+            f"BV{o['id']}: {money(o['total'])}, {o['status']}" for o in orders[:5])
+    return (f"Đơn BV{order['id']}: {order['status']}.\nMón: {order['items']}.\n"
+            f"Tổng: {money(order['total'])}, {paid_text(order)}.")
+
+
+def reply(question, menu, orders=None, points=0, phone=None):
+    """orders=None means the visitor is not signed in."""
+    q = plain(question)
+    contact = f"gọi quán qua số {phone}" if phone else "liên hệ trực tiếp với quán"
+
+    answer = order_reply(q, orders, points, contact)
+    if answer:
+        return answer
+
+    for name, (_, price, kcal, allergens, _) in menu.items():
+        if plain(name) in q:
+            return f"{name}: {money(price)}, {kcal} kcal. Dị ứng: {allergens or 'chưa ghi nhận'}."
+    budget = re.search(r"(\d+)\s*(k|nghin|ngan)\b", q)
+    if budget:
+        ok = [n for n, v in menu.items() if v[1] <= int(budget[1]) * 1000]
+        return "Vừa túi tiền: " + (", ".join(ok) or "chưa có món nào")
+    if has("thuc don|menu", q):
+        return "Quán đang bán: " + ", ".join(menu) + "."
+    if has("healthy|giam can|it calo", q):
+        return "Ít calo nhất: " + ", ".join(sorted(menu, key=lambda n: menu[n][2])[:3])
+    if has("thanh toan|chuyen khoan|qr|cod|tien mat", q):
+        return "Quán nhận VietQR, chuyển khoản, COD và trả tại quầy."
+    return HELP

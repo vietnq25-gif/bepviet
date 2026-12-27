@@ -3,6 +3,7 @@ from urllib.parse import quote
 import pandas as pd
 import requests
 import streamlit as st
+import chatbot
 import db
 
 if db.secret("DB_BACKEND") == "sqlite":
@@ -170,29 +171,15 @@ def page_orders():
                 show_qr(o["id"], o["total"])
 
 def reply(q):
-    q = q.lower()
-    for n, v in MENU.items():
-        if n.lower() in q:
-            return f"{n}: {money(v[1])}, {v[2]} kcal. Dị ứng: {v[3] or 'chưa ghi nhận'}."
-    if re.search(r"thực đơn|menu", q) and not re.search(r"\d", q):
-        return "Quán đang bán: " + ", ".join(MENU) + "."
-    if re.search(r"(?<!thực )\bđơn\b(?! giản)|\bgiao\b", q):
-        o = db.orders(st.session_state.user) if st.session_state.user else []
-        return f"Đơn BV{o[0]['id']}: {o[0]['status']}." if o else "Bạn đăng nhập và đặt đơn trước nhé."
-    if re.search("thanh toán|chuyển khoản|qr", q):
-        return "Quán nhận VietQR, chuyển khoản, COD và trả tại quầy."
-    m = re.search(r"(\d+)\s*(k|nghìn|ngàn)", q)
-    if m:
-        ok = [n for n, v in MENU.items() if v[1] <= int(m[1]) * 1000]
-        return "Vừa túi tiền: " + (", ".join(ok) or "chưa có món nào")
-    if re.search("healthy|giảm cân|ít calo", q):
-        return "Ít calo nhất: " + ", ".join(sorted(MENU, key=lambda n: MENU[n][2])[:3])
-    return "Bạn hỏi mình tên món, ngân sách (vd: 50k), món healthy, thanh toán hoặc đơn hàng nhé."
+    user = st.session_state.user
+    return chatbot.reply(q, MENU, orders=db.orders(user) if user else None,
+                         points=db.points(user) if user else 0,
+                         phone=db.secret("SHOP_PHONE"))
 
 def page_chat():
     st.header("Trợ lý Bếp Việt")
     log = st.session_state.setdefault("chat", [("assistant", "Chào bạn, hôm nay muốn ăn gì?")])
-    if q := st.chat_input("Ví dụ: có gì dưới 40k?"):
+    if q := st.chat_input("Ví dụ: đơn BV12 hoàn tiền thế nào?"):
         log += [("user", q), ("assistant", reply(q))]
     for role, text in log:
         st.chat_message(role).text(text)
