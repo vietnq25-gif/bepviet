@@ -204,8 +204,9 @@ def page_admin():
     if not rows:
         return st.info("Chưa có đơn.")
     df = pd.DataFrame(rows)
-    st.metric("Doanh thu đã thu", money(int(df.loc[(df.paid == 1) & (df.status != "Đã hủy"), "total"].sum())))
-    # Staff không được xem dữ liệu ngân hàng của khách hàng.
+    if role == "admin":
+        st.metric("Doanh thu đã thu", money(int(df.loc[(df.paid == 1) & (df.status != "Đã hủy"), "total"].sum())))
+    # Staff không được xem doanh thu hoặc dữ liệu ngân hàng của khách hàng.
     hidden_columns = ["acc_enc"]
     if role == "staff":
         hidden_columns += ["bank", "holder", "acc_last4"]
