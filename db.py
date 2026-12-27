@@ -1,8 +1,8 @@
 """Supabase backend for the existing Bep Viet Streamlit app.
 
 Keeps the db.py function interface used by app.py:
-secret, init, register, login, cipher, add_order, orders,
-update_order, points.
+secret, init, register, login, user_role, cipher, add_order,
+orders, update_order, points.
 
 Requires Streamlit Secrets:
 SUPABASE_URL = "https://....supabase.co"
@@ -89,7 +89,7 @@ def login(user, password):
     response = (
         _supabase_client()
         .table("bv_app_users")
-        .select("username,salt,password_hash,fails,locked_until")
+        .select("username,salt,password_hash,fails,locked_until,role")
         .eq("username", user)
         .limit(1)
         .execute()
@@ -127,6 +127,28 @@ def login(user, password):
     return "Sai tên đăng nhập hoặc mật khẩu."
 
 
+def user_role(user):
+    """Return a validated role for an existing legacy account."""
+    username = (user or "").strip()
+    if not username:
+        return "customer"
+
+    response = (
+        _supabase_client()
+        .table("bv_app_users")
+        .select("role")
+        .eq("username", username)
+        .limit(1)
+        .execute()
+    )
+    rows = response.data or []
+    if not rows:
+        return "customer"
+
+    role = str(rows[0].get("role") or "customer").lower()
+    return role if role in {"admin", "staff", "customer"} else "customer"
+
+
 def cipher():
     key = secret("SECRET_KEY")
     if not key:
@@ -153,13 +175,19 @@ def add_order(**order):
     return response.data[0]["id"]
 
 
-def orders(user=None, *, admin=False):
-    """Return only the signed-in user's orders, unless the server verified admin access."""
-    if not admin and not (isinstance(user, str) and user.strip()):
-        raise PermissionError("Chỉ chủ tài khoản mới được xem đơn của mình; xem toàn bộ đơn cần quyền Admin.")
+def orders(user=None, *, actor=None):
+    """Customers see only their own orders; Admin/Staff may view all orders."""
+    if actor:
+        if user_role(actor) not in {"admin", "staff"}:
+            raise PermissionError("Chỉ Admin hoặc Staff mới được xem toàn bộ đơn hàng.")
+        privileged = True
+    else:
+        privileged = False
+        if not (isinstance(user, str) and user.strip()):
+            raise PermissionError("Bạn cần đăng nhập để xem đơn hàng.")
 
     query = _supabase_client().table("bv_app_orders").select("*").order("id", desc=True)
-    if not admin:
+    if not privileged:
         query = query.eq("username", user.strip())
     response = query.execute()
 
@@ -174,10 +202,10 @@ def orders(user=None, *, admin=False):
     return result
 
 
-def update_order(order_id, status, paid, *, admin=False):
-    """Update an order only after the Streamlit server has verified the admin password."""
-    if not admin:
-        raise PermissionError("Chỉ Admin mới được cập nhật trạng thái hoặc thanh toán đơn hàng.")
+def update_order(order_id, status, paid, *, actor=None):
+    """Update an order only for a verified Admin or Staff account."""
+    if user_role(actor) not in {"admin", "staff"}:
+        raise PermissionError("Chỉ Admin hoặc Staff mới được cập nhật đơn hàng.")
 
     allowed_statuses = {"Chờ xác nhận", "Đang chuẩn bị", "Đang giao", "Hoàn thành", "Đã hủy"}
     if status not in allowed_statuses:
