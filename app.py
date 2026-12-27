@@ -205,10 +205,18 @@ def page_admin():
         return st.info("Chưa có đơn.")
     df = pd.DataFrame(rows)
     st.metric("Doanh thu đã thu", money(int(df.loc[(df.paid == 1) & (df.status != "Đã hủy"), "total"].sum())))
-    st.dataframe(df.drop(columns="acc_enc"), hide_index=True)
+    # Staff không được xem dữ liệu ngân hàng của khách hàng.
+    hidden_columns = ["acc_enc"]
+    if role == "staff":
+        hidden_columns += ["bank", "holder", "acc_last4"]
+    st.dataframe(df.drop(columns=hidden_columns, errors="ignore"), hide_index=True)
     o = st.selectbox("Cập nhật đơn", rows, format_func=lambda r: f"BV{r['id']} · {r['status']}")
     status = st.selectbox("Trạng thái", STATUS, index=STATUS.index(o["status"]), key=f"s{o['id']}")
-    paid = st.checkbox("Đã nhận tiền", bool(o["paid"]), key=f"p{o['id']}")
+    if role == "admin":
+        paid = st.checkbox("Đã nhận tiền", bool(o["paid"]), key=f"p{o['id']}")
+    else:
+        paid = bool(o["paid"])
+        st.caption("Trạng thái thanh toán: " + ("Đã nhận tiền" if paid else "Chưa xác nhận"))
     if st.button("Lưu"):
         db.update_order(o["id"], status, paid, actor=actor)
         st.rerun()
