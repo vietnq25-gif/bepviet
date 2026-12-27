@@ -204,7 +204,8 @@ def orders(user=None, *, actor=None):
 
 def update_order(order_id, status, paid, *, actor=None):
     """Update an order only for a verified Admin or Staff account."""
-    if user_role(actor) not in {"admin", "staff"}:
+    role = user_role(actor)
+    if role not in {"admin", "staff"}:
         raise PermissionError("Chỉ Admin hoặc Staff mới được cập nhật đơn hàng.")
 
     allowed_statuses = {"Chờ xác nhận", "Đang chuẩn bị", "Đang giao", "Hoàn thành", "Đã hủy"}
@@ -214,7 +215,9 @@ def update_order(order_id, status, paid, *, actor=None):
     response = (
         _supabase_client()
         .table("bv_app_orders")
-        .update({"status": status, "paid": bool(paid)})
+        .update(
+            {"status": status, **({"paid": bool(paid)} if role == "admin" else {})}
+        )
         .eq("id", int(order_id))
         .execute()
     )
