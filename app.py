@@ -200,6 +200,25 @@ def page_admin():
         return st.error("Bạn không có quyền truy cập khu vực quản trị.")
 
     st.caption("Quyền hiện tại: " + ("Admin" if role == "admin" else "Nhân viên"))
+
+    if role == "admin":
+        with st.expander("Tạo tài khoản nhân viên", expanded=False):
+            with st.form("create_staff_form", clear_on_submit=True):
+                new_username = st.text_input("Tên đăng nhập nhân viên")
+                new_password = st.text_input("Mật khẩu tạm thời", type="password")
+                confirm_password = st.text_input("Nhập lại mật khẩu", type="password")
+                submitted = st.form_submit_button("Tạo tài khoản Staff", type="primary")
+            if submitted:
+                if new_password != confirm_password:
+                    st.error("Hai mật khẩu không khớp.")
+                else:
+                    error = db.create_staff(actor, new_username, new_password)
+                    if error:
+                        st.error(error)
+                    else:
+                        st.success("Đã tạo tài khoản Staff. Hãy gửi tên đăng nhập và mật khẩu tạm thời cho nhân viên qua kênh riêng.")
+                        st.rerun()
+
     rows = db.orders(actor=actor)
     if not rows:
         return st.info("Chưa có đơn.")
