@@ -58,6 +58,11 @@ def cancel(o, contact):
 
 def order_reply(q, orders, points, contact):
     """Return an answer for order-related questions, else None."""
+    # Food recommendations are never order lookups; route them to the AI handler.
+    is_recommendation = has("gioi thieu|goi y|tu van|nen an|mon nao|dang thu|mon gi ngon", q)
+    if is_recommendation:
+        return None
+
     code = re.search(r"\bbv\s*#?(\d+)", q)
     is_refund = has("hoan tien|hoan lai|tra lai tien|refund", q)
     is_cancel = has("huy", q)
