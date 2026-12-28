@@ -38,7 +38,7 @@ def refund(o, contact):
         return (f"{code} ({o['status']}): {paid_text(o)}. Nếu bạn đã chuyển khoản, "
                 f"hãy giữ biên lai và {contact} để đối soát trước khi hoàn tiền.")
     last4 = o.get("acc_last4")
-    account = f"tài khoản {o.get('bank', '')} đuôi {last4}" if last4 else "tài khoản bạn cung cấp"
+    account = f"tài khoản {o.get('bank', '')} đuôi {last4}" if last4 else "tài khoản bạn gửi cho quán"
     if o["status"] == "Đã hủy":
         return (f"{code} đã hủy và đã thanh toán {money(o['total'])}. Quán hoàn tiền thủ công "
                 f"vào {account}. Nếu chưa nhận được, hãy {contact}.")
