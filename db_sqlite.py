@@ -12,7 +12,7 @@ from contextlib import closing
 import shop
 from db import _hash, cipher, secret
 
-PATH = "bepviet.db"
+PATH = str(secret("SQLITE_PATH") or "bepviet.db")
 STATUS = {"Chờ xác nhận", "Đang chuẩn bị", "Đang giao", "Hoàn thành", "Đã hủy"}
 IMG = "https://images.unsplash.com/photo-{}?w=600&h=450&fit=crop&q=80"
 # name, category, price, kcal, allergens, image id
