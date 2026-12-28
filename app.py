@@ -54,56 +54,90 @@ def add(name):
 
 def card(name, col, key):
     cat, price, kcal, allergy, img = MENU[name]
-
     with col.container(border=True):
-        st.image(img, use_container_width=True)
-
-        st.markdown(
-            f"**{name}**  \n:red[**{money(price)}**] · {kcal} kcal"
-        )
-
-        st.caption(
-            f"Có: {allergy}"
-            if allergy
-            else "Không chứa dị ứng phổ biến đã khai báo"
-        )
-
-        st.button(
-            "Thêm vào giỏ",
-            key=key + name,
-            on_click=add,
-            args=(name,),
-            use_container_width=True
-        )
+        if img:
+            st.image(img, use_container_width=True)
+        else:
+            st.markdown("<div class='dish-placeholder'>🍜<span>Đang chuẩn bị món ngon</span></div>", unsafe_allow_html=True)
+        st.caption(f"{cat} · {kcal} kcal")
+        st.markdown(f"### {name}")
+        st.markdown(f"<div class='dish-price'>{money(price)}</div>", unsafe_allow_html=True)
+        st.caption(f"Thông tin dị ứng: {allergy}" if allergy else "Không có dị ứng phổ biến được khai báo")
+        st.button("＋ Thêm vào giỏ", key=key + name, on_click=add, args=(name,),
+                  type="primary", use_container_width=True)
 
 
 def grid(names, key):
+    if not names:
+        st.info("Chưa tìm thấy món phù hợp. Bạn thử đổi từ khóa hoặc bộ lọc nhé.")
+        return
     for i in range(0, len(names), 3):
         for n, col in zip(names[i:i + 3], st.columns(3)):
             card(n, col, key)
 
+
 def page_menu():
-    st.markdown("<div class='hero'><h1>Đói chưa?<br>Bếp đỏ lửa rồi.</h1>"
-                "<p>Món nóng, nước mát, quét QR là xong.</p></div>", unsafe_allow_html=True)
-    with st.expander("🎲 Hôm nay ăn gì? Chọn theo túi tiền"):
-        budget = st.slider("Ngân sách", 60000, 300000, 100000, 10000, format="%dđ")
-        if st.button("Quay combo"):
-            avoid = set(st.session_state.get("avoid", []))
-            ok = [n for n, v in MENU.items() if not avoid & set(v[3].split(","))]
-            combos = [(f, d) for f in ok for d in ok if MENU[f][0] in ("Món chính", "Healthy")
-                      and MENU[d][0] == "Đồ uống" and MENU[f][1] + MENU[d][1] <= budget]
+    st.markdown(
+        "<section class='hero'><div class='hero-copy'>"
+        "<span class='hero-kicker'>BẾP VIỆT · MÓN NGON MỖI NGÀY</span>"
+        "<h1>Đói bụng rồi?<br><em>Để Bếp Việt lo.</em></h1>"
+        "<p>Món ngon nóng hổi, chọn món yêu thích và đặt hàng chỉ trong vài bước.</p>"
+        "<div class='hero-note'>✦ Nguyên liệu chọn lọc &nbsp; · &nbsp; Phục vụ tận tâm</div>"
+        "</div></section>",
+        unsafe_allow_html=True
+    )
+    stat1, stat2, stat3 = st.columns(3)
+    stat1.markdown("**🥬 Tươi ngon mỗi ngày**")
+    stat2.markdown("**🍲 Đặt món thật dễ dàng**")
+    stat3.markdown("**💚 Bếp Việt phục vụ bạn**")
+
+    with st.expander("🎲 Chưa biết ăn gì? Để Bếp Việt chọn giúp", expanded=False):
+        budget = st.slider("Ngân sách của bạn", 60000, 300000, 100000, 10000, format="%dđ")
+        if st.button("✨ Gợi ý combo cho tôi", type="primary"):
+            avoid_for_combo = set(st.session_state.get("avoid", []))
+            available = [n for n, v in MENU.items()
+                         if not avoid_for_combo & set(v[3].split(","))]
+            combos = [(main, drink) for main in available for drink in available
+                      if MENU[main][0] in ("Món chính", "Healthy")
+                      and MENU[drink][0] == "Đồ uống"
+                      and MENU[main][1] + MENU[drink][1] <= budget]
             st.session_state.combo = random.choice(combos) if combos else ()
         combo = st.session_state.get("combo")
         if combo:
+            st.success("Combo gợi ý dành cho bạn")
             grid([n for n in combo if n in MENU], "spin")
         elif combo == ():
-            st.info("Chưa có combo phù hợp. Hãy tăng ngân sách hoặc bớt lọc dị ứng.")
-    a, b, c = st.columns(3)
-    q = a.text_input("Tìm món")
-    cat = b.selectbox("Loại", ["Tất cả"] + sorted({v[0] for v in MENU.values()}))
-    avoid = set(c.multiselect("Tránh dị ứng", ["gluten", "sữa", "hải sản", "trứng"], key="avoid"))
-    grid([n for n, v in MENU.items() if q.lower() in n.lower() and cat in ("Tất cả", v[0])
-          and not avoid & set(v[3].split(","))], "menu")
+            st.info("Chưa có combo phù hợp. Hãy tăng ngân sách hoặc điều chỉnh bộ lọc dị ứng.")
+
+    st.markdown(
+        "<div class='section-heading'><span>THỰC ĐƠN</span>"
+        "<h2>Chọn món bạn yêu thích</h2>"
+        "<p>Khám phá những món ngon đang có tại Bếp Việt.</p></div>",
+        unsafe_allow_html=True
+    )
+    with st.container(border=True):
+        a, b, c, d = st.columns([1.35, 1, 1.15, 1])
+        q = a.text_input("🔎 Tìm món", placeholder="Nhập tên món...")
+        categories = ["Tất cả"] + sorted({v[0] for v in MENU.values()})
+        cat = b.selectbox("Danh mục", categories)
+        avoid = set(c.multiselect("Loại trừ dị ứng",
+                                  ["gluten", "sữa", "hải sản", "trứng"], key="avoid"))
+        sort_by = d.selectbox("Sắp xếp",
+                              ["Gợi ý", "Giá thấp đến cao", "Giá cao đến thấp", "Tên A–Z"])
+
+    names = [n for n, v in MENU.items()
+             if q.strip().casefold() in n.casefold()
+             and cat in ("Tất cả", v[0])
+             and not avoid & set(v[3].split(","))]
+    if sort_by == "Giá thấp đến cao":
+        names.sort(key=lambda n: MENU[n][1])
+    elif sort_by == "Giá cao đến thấp":
+        names.sort(key=lambda n: MENU[n][1], reverse=True)
+    elif sort_by == "Tên A–Z":
+        names.sort(key=str.casefold)
+    st.caption(f"Đang hiển thị **{len(names)}** món phù hợp")
+    grid(names, "menu")
+
 
 def page_cart():
     st.header("Giỏ hàng")
@@ -354,11 +388,29 @@ st.markdown("""<style>
 @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@800&family=Be+Vietnam+Pro:wght@400;600&display=swap');
 html,body,p,button,input{font-family:'Be Vietnam Pro',sans-serif}
 h1,h2,h3{font-family:'Bricolage Grotesque',sans-serif!important}
-.hero{padding:56px 32px;border-radius:32px 32px 160px 32px;margin-bottom:20px;
- background:linear-gradient(90deg,#0f3d2ef2 35%,#0f3d2e55),url('https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=1400&q=80') center/cover}
-.hero h1{color:#ffc233;font-size:clamp(2.4rem,6vw,5rem);line-height:1.1}
-.hero p{color:#fff;font-size:1.2rem}
-[data-testid="stImage"] img{border-radius:80px 80px 12px 12px}
+.hero{position:relative;overflow:hidden;min-height:340px;display:flex;align-items:center;
+ padding:clamp(28px,5vw,64px);border-radius:28px 28px 100px 28px;margin:8px 0 22px;
+ background:linear-gradient(90deg,rgba(10,48,35,.97) 0%,rgba(10,48,35,.88) 48%,rgba(10,48,35,.22) 100%),
+ url('https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=1500&q=85') center/cover;
+ box-shadow:0 18px 48px rgba(15,61,46,.13)}
+.hero-copy{max-width:690px}
+.hero-kicker{display:inline-block;color:#ffc233;font-size:.76rem;font-weight:700;letter-spacing:.16em;margin-bottom:14px}
+.hero h1{color:#fff;font-size:clamp(2.5rem,5.5vw,4.7rem);line-height:1.08;margin:0 0 16px}
+.hero h1 em{font-style:normal;color:#ffc233}
+.hero p{color:#f5f8f4;font-size:1.08rem;line-height:1.7;max-width:560px}
+.hero-note{color:#f8d36e;font-size:.88rem;font-weight:600;margin-top:24px}
+.section-heading{margin:30px 0 16px}
+.section-heading span{font-size:.72rem;font-weight:700;letter-spacing:.18em;color:#d84b32}
+.section-heading h2{font-size:2rem;margin:.25rem 0;color:#153d2f}
+.section-heading p{color:#65756d;margin:0}
+.dish-price{font-size:1.25rem;font-weight:800;color:#d94a32;margin:.2rem 0 .6rem}
+.dish-placeholder{height:190px;border-radius:18px;background:linear-gradient(135deg,#f5ead1,#e5efdf);
+ display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:2.4rem;color:#315b43}
+.dish-placeholder span{font-size:.8rem;font-weight:600;margin-top:8px}
+[data-testid="stImage"] img{border-radius:18px;transition:transform .25s ease,filter .25s ease}
+[data-testid="stImage"] img:hover{transform:scale(1.015);filter:saturate(1.06)}
+div[data-testid="stVerticalBlockBorderWrapper"]{border-radius:22px;transition:box-shadow .2s ease}
+div[data-testid="stVerticalBlockBorderWrapper"]:hover{box-shadow:0 12px 28px rgba(15,61,46,.09)}
 [data-testid="stSidebar"]{background:#0f3d2e}
 [data-testid="stSidebar"] :is(h2,p,label){color:#f4fbf1}
 [data-testid="stSidebar"] input{color:#14281f}
