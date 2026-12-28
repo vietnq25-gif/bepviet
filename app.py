@@ -636,6 +636,64 @@ section.main [data-testid="stVerticalBlockBorderWrapper"] button[kind="primary"]
   section.main button{transition:none}
 }
 
+
+/* Hero banner: gentle animated depth and food-inspired accents */
+.hero{
+  isolation:isolate;
+  background-size:cover,112% auto;
+  animation:heroBackdrop 22s ease-in-out infinite alternate;
+}
+.hero:before{
+  content:"";position:absolute;z-index:-1;right:7%;top:12%;
+  width:clamp(110px,15vw,190px);aspect-ratio:1;border-radius:50%;
+  border:1px solid rgba(255,194,51,.28);
+  box-shadow:0 0 0 14px rgba(255,194,51,.045),0 0 0 30px rgba(255,194,51,.035);
+  animation:heroOrbit 13s ease-in-out infinite;
+  pointer-events:none;
+}
+.hero:after{
+  content:"✦";position:absolute;right:13%;bottom:17%;
+  color:rgba(255,194,51,.7);font-size:clamp(2rem,4vw,3.5rem);
+  text-shadow:0 0 22px rgba(255,194,51,.3);
+  animation:heroSparkle 4s ease-in-out infinite;
+  pointer-events:none;
+}
+.hero-copy{animation:heroCopyEnter .85s cubic-bezier(.2,.8,.2,1) both}
+.hero-kicker{
+  padding:8px 13px;border:1px solid rgba(255,194,51,.28);
+  border-radius:999px;background:rgba(8,42,30,.28);
+}
+.hero h1 em{text-shadow:0 5px 25px rgba(255,194,51,.13)}
+.hero-note{
+  display:inline-flex;padding:10px 15px;border-radius:999px;
+  background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);
+  backdrop-filter:blur(6px);
+}
+@keyframes heroBackdrop{
+  0%{background-position:center,48% center}
+  100%{background-position:center,58% center}
+}
+@keyframes heroOrbit{
+  0%,100%{transform:translate3d(0,0,0) rotate(0deg);opacity:.65}
+  50%{transform:translate3d(-12px,10px,0) rotate(18deg);opacity:1}
+}
+@keyframes heroSparkle{
+  0%,100%{transform:translateY(0) scale(.85);opacity:.45}
+  50%{transform:translateY(-10px) scale(1.12);opacity:1}
+}
+@keyframes heroCopyEnter{
+  from{opacity:0;transform:translateY(18px)}
+  to{opacity:1;transform:translateY(0)}
+}
+@media(max-width:768px){
+  .hero{min-height:300px;background-size:cover,auto 120%}
+  .hero:before{right:5%;top:7%;width:95px}
+  .hero:after{right:8%;bottom:10%}
+}
+@media(prefers-reduced-motion:reduce){
+  .hero,.hero:before,.hero:after,.hero-copy{animation:none}
+}
+
 </style>""", unsafe_allow_html=True)
 db.init()
 # Lay thuc don tu Supabase
