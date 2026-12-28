@@ -516,6 +516,43 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover{box-shadow:0 12px 28px rgb
   [data-testid="stSidebar"] button,[data-testid="stImage"] img{transition:none}
 }
 
+
+/* More visible but gentle motion for the navigation panel */
+[data-testid="stSidebar"]{
+  background-size:180% 180%;
+  animation:sidebarGlow 14s ease-in-out infinite alternate;
+}
+[data-testid="stSidebar"] .brand{
+  animation:brandFloat 5s ease-in-out infinite,brandEnter .75s cubic-bezier(.2,.8,.2,1) both;
+}
+[data-testid="stSidebar"] button[kind="primary"]{
+  position:relative;overflow:hidden;
+}
+[data-testid="stSidebar"] button[kind="primary"]:after{
+  content:"";position:absolute;top:-80%;left:-55%;width:34%;height:260%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.23),transparent);
+  transform:rotate(22deg);animation:navShine 5s ease-in-out infinite;
+  pointer-events:none;
+}
+[data-testid="stSidebar"] button:not([kind="primary"]):hover{
+  transform:translateX(7px) scale(1.015);
+}
+[data-testid="stSidebar"] [data-testid="stTabs"]{
+  box-shadow:0 12px 28px rgba(0,0,0,.1),0 0 0 1px rgba(255,194,51,.04);
+}
+@keyframes sidebarGlow{
+  0%{background-position:0% 0%}
+  100%{background-position:100% 100%}
+}
+@keyframes brandFloat{
+  0%,100%{translate:0 0}
+  50%{translate:0 -3px}
+}
+@keyframes navShine{
+  0%,65%,100%{left:-55%}
+  82%{left:130%}
+}
+
 </style>""", unsafe_allow_html=True)
 db.init()
 # Lay thuc don tu Supabase
