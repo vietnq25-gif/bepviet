@@ -4,6 +4,7 @@ Read-only: it never cancels orders or moves money. `orders` must contain
 only the signed-in customer's orders, newest first.
 """
 import re
+import requests
 import unicodedata
 
 
@@ -57,10 +58,17 @@ def cancel(o, contact):
 
 def order_reply(q, orders, points, contact):
     """Return an answer for order-related questions, else None."""
+    # Food recommendations are never order lookups; route them to the AI handler.
+    is_recommendation = has("gioi thieu|goi y|tu van|nen an|mon nao|dang thu|mon gi ngon", q)
+    if is_recommendation:
+        return None
+
     code = re.search(r"\bbv\s*#?(\d+)", q)
     is_refund = has("hoan tien|hoan lai|tra lai tien|refund", q)
     is_cancel = has("huy", q)
-    is_problem = has("thieu|sai mon|nham mon|nguoi lanh|bi hong|bi do|khieu nai|phan anh", q)
+    # "gioi thieu" (recommendation request) must not be mistaken for "thieu mon".
+    q_problem = re.sub(r"\bgioi thieu\b", "", q)
+    is_problem = has("thieu|sai mon|nham mon|nguoi lanh|bi hong|bi do|khieu nai|phan anh", q_problem)
     is_change = has("doi (?:dia chi|so dien thoai|sdt|mon)|sua don|them mon vao don", q)
     is_paid = has("thanh toan|chuyen khoan|tien", q) and has("chua|roi|da nhan|nhan duoc", q)
     is_points = has("diem", q)
@@ -104,7 +112,7 @@ def order_reply(q, orders, points, contact):
             f"Tổng: {money(order['total'])}, {paid_text(order)}.")
 
 
-def reply(question, menu, orders=None, points=0, phone=None):
+def reply(question, menu, orders=None, points=0, phone=None, api_key=None, model="gemini-3.8-flash"):
     """orders=None means the visitor is not signed in."""
     q = plain(question)
     contact = f"gọi quán qua số {phone}" if phone else "liên hệ trực tiếp với quán"
@@ -120,10 +128,74 @@ def reply(question, menu, orders=None, points=0, phone=None):
     if budget:
         ok = [n for n, v in menu.items() if v[1] <= int(budget[1]) * 1000]
         return "Vừa túi tiền: " + (", ".join(ok) or "chưa có món nào")
-    if has("thuc don|menu", q):
+    # Recommendation questions should reach Gemini instead of the static menu listing.
+    is_recommendation = has("goi y|tu van|nen an|mon nao ngon|mon nao dang thu|gioi thieu", q)
+    if has("thuc don|menu", q) and not is_recommendation:
         return "Quán đang bán: " + ", ".join(menu) + "."
     if has("healthy|giam can|it calo", q):
         return "Ít calo nhất: " + ", ".join(sorted(menu, key=lambda n: menu[n][2])[:3])
     if has("thanh toan|chuyen khoan|qr|cod|tien mat", q):
         return "Quán nhận VietQR, chuyển khoản, COD và trả tại quầy."
+
+    # Keep account/order questions local. Only general food and service questions
+    # are sent to Gemini, with public menu facts and no customer/order data.
+    if api_key:
+        menu_context = [
+            {
+                "name": name,
+                "category": values[0],
+                "price_vnd": values[1],
+                "calories": values[2],
+                "allergens": values[3] or "Chưa ghi nhận",
+            }
+            for name, values in menu.items()
+        ]
+        prompt = (
+            "Bạn là trợ lý chăm sóc khách hàng của nhà hàng Bếp Việt. "
+            "Trả lời bằng tiếng Việt, thân thiện, ngắn gọn và rõ ràng. "
+            "Chỉ khẳng định giá, calo, thành phần và dị ứng khi có trong dữ liệu thực đơn. "
+            "Không tự bịa món, giá, khuyến mãi, thời gian giao hàng hoặc chính sách. "
+            "Nếu thiếu dữ liệu, nói rõ chưa có thông tin và hướng dẫn liên hệ quán. "
+            "Không yêu cầu mật khẩu, OTP, số thẻ hoặc thông tin tài khoản ngân hàng. "
+            "Không tự hủy đơn, sửa đơn, xác nhận thanh toán hay hứa hoàn tiền. "
+            "Câu hỏi về đơn hàng đã được xử lý an toàn ở lớp hệ thống trước đó.\n\n"
+            f"Thực đơn hiện có (JSON): {menu_context}\n\n"
+            f"Câu hỏi khách hàng: {question}"
+        )
+        try:
+            response = requests.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                headers={"x-goog-api-key": str(api_key), "Content-Type": "application/json"},
+                json={
+                    "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                    "generationConfig": {"temperature": 0.35, "maxOutputTokens": 600},
+                },
+                timeout=20,
+            )
+            response.raise_for_status()
+            payload = response.json()
+            answer = payload["candidates"][0]["content"]["parts"][0]["text"].strip()
+            if answer:
+                return answer[:4000]
+        except requests.HTTPError as exc:
+            # Show a safe diagnostic to the user; never include request headers or API key.
+            status = exc.response.status_code if exc.response is not None else "không xác định"
+            detail = ""
+            if exc.response is not None:
+                try:
+                    error_data = exc.response.json()
+                    detail = error_data.get("error", {}).get("message", "")
+                except (ValueError, AttributeError):
+                    detail = ""
+            safe_detail = re.sub(r"(AIza[0-9A-Za-z_-]{20,})", "[đã ẩn]", detail)[:300]
+            print(f"Gemini API HTTP error: {status}; {safe_detail}")
+            if safe_detail:
+                return (f"Gemini API trả về HTTP {status}: {safe_detail}. "
+                        "Thông báo này giúp xác định lỗi model, quyền API hoặc cấu hình dự án.")
+            return (f"Gemini API trả về HTTP {status} nhưng không có nội dung chi tiết. "
+                    "Hãy kiểm tra Logs của ứng dụng để xem phản hồi từ Google.")
+        except (requests.RequestException, KeyError, IndexError, TypeError, ValueError) as exc:
+            print(f"Gemini API error: {type(exc).__name__}: {str(exc)[:300]}")
+            return ("Trợ lý AI đang gặp lỗi kết nối hoặc dữ liệu phản hồi. "
+                    "Bạn thử lại sau ít phút; nếu vẫn lỗi, hãy gửi Logs cho quản trị viên.")
     return HELP

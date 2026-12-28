@@ -7,7 +7,7 @@ import chatbot
 import db
 import shop
 
-if db.secret("DB_BACKEND") == "sqlite":
+if str(db.secret("DB_BACKEND") or "supabase").strip().lower() == "sqlite":
     import db_sqlite as db
 
 OWNER = {
@@ -223,17 +223,25 @@ def page_orders():
 
 def reply(q):
     user = st.session_state.user
-    return chatbot.reply(q, MENU, orders=db.orders(user) if user else None,
-                         points=db.points(user) if user else 0,
-                         phone=db.settings()["phone"] or db.secret("SHOP_PHONE"))
+    return chatbot.reply(
+        q, MENU,
+        orders=db.orders(user) if user else None,
+        points=db.points(user) if user else 0,
+        phone=db.settings()["phone"] or db.secret("SHOP_PHONE"),
+        api_key=db.secret("GOOGLE_API_KEY") or db.secret("GEMINI_API_KEY"),
+        model=db.secret("GEMINI_MODEL") or "gemini-3.8-flash",
+    )
 
 def page_chat():
     st.header("Trợ lý Bếp Việt")
-    log = st.session_state.setdefault("chat", [("assistant", "Chào bạn, hôm nay muốn ăn gì?")])
-    if q := st.chat_input("Ví dụ: đơn BV12 hoàn tiền thế nào?"):
+    ai_enabled = bool(db.secret("GOOGLE_API_KEY") or db.secret("GEMINI_API_KEY"))
+    st.caption("Trợ lý AI đang bật." if ai_enabled else
+               "Chế độ dự phòng đang bật. Admin có thể cấu hình GOOGLE_API_KEY trong Secrets để bật AI.")
+    log = st.session_state.setdefault("chat", [("assistant", "Xin chào! Mình là trợ lý Bếp Việt. Bạn muốn tìm món ăn hay cần hỗ trợ gì?")])
+    if q := st.chat_input("Hỏi về món ăn, thực đơn hoặc dịch vụ của Bếp Việt..."):
         log += [("user", q), ("assistant", reply(q))]
-    for role, text in log:
-        st.chat_message(role).text(text)
+    for role, message in log:
+        st.chat_message(role).write(message)
 
 def admin_settings(actor):
     with st.expander("Cài đặt quán"):
