@@ -132,9 +132,6 @@ def login(user, password):
         return "Sai tên đăng nhập hoặc mật khẩu."
 
     account = rows[0]
-    if account.get("is_active") is False:
-        return "Tài khoản đã bị khóa. Vui lòng liên hệ Admin."
-
     now = time.time()
     if float(account.get("locked_until") or 0) > now:
         return "Sai quá nhiều lần. Thử lại sau 5 phút."

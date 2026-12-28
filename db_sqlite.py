@@ -31,7 +31,8 @@ CREATE TABLE IF NOT EXISTS users(
     username TEXT PRIMARY KEY, salt TEXT NOT NULL, password_hash TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'customer' CHECK(role IN ('admin','staff','customer')),
     fails INTEGER NOT NULL DEFAULT 0, locked_until REAL NOT NULL DEFAULT 0,
-    points INTEGER NOT NULL DEFAULT 0);
+    points INTEGER NOT NULL DEFAULT 0, is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT);
 CREATE TABLE IF NOT EXISTS menu(
     name TEXT PRIMARY KEY, category TEXT, price INTEGER, kcal INTEGER,
     allergens TEXT, image TEXT);
@@ -57,7 +58,8 @@ def run(sql, params=()):
 def _create(user, password, role):
     salt = os.urandom(16)
     try:
-        run("INSERT INTO users(username,salt,password_hash,role) VALUES(?,?,?,?)",
+        run("INSERT INTO users(username,salt,password_hash,role,created_at)"
+            " VALUES(?,?,?,?,CURRENT_TIMESTAMP)",
             (user, salt.hex(), _hash(password, salt), role))
     except sqlite3.IntegrityError:
         return "Tên đăng nhập đã tồn tại."
@@ -66,6 +68,12 @@ def _create(user, password, role):
 def init():
     with closing(sqlite3.connect(PATH)) as conn:
         conn.executescript(SCHEMA)
+        # upgrade database files created by the previous version
+        columns = {c[1] for c in conn.execute("PRAGMA table_info(users)")}
+        if "is_active" not in columns:
+            conn.execute("ALTER TABLE users ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1")
+        if "created_at" not in columns:
+            conn.execute("ALTER TABLE users ADD COLUMN created_at TEXT")
     if not run("SELECT 1 FROM menu LIMIT 1")[0]:
         for *row, image in MENU_SEED:
             run("INSERT OR IGNORE INTO menu VALUES(?,?,?,?,?,?)", (*row, IMG.format(image)))
@@ -105,12 +113,48 @@ def login(user, password):
         return "Sai quá nhiều lần. Thử lại sau 5 phút."
     if hmac.compare_digest(account["password_hash"],
                            _hash(password, bytes.fromhex(account["salt"]))):
+        if not account["is_active"]:
+            return "Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên."
         run("UPDATE users SET fails=0, locked_until=0 WHERE username=?", (user,))
         return None
     fails = account["fails"] + 1
     run("UPDATE users SET fails=?, locked_until=? WHERE username=?",
         (fails % 5, now + 300 if fails >= 5 else 0, user))
     return "Sai tên đăng nhập hoặc mật khẩu."
+
+
+def _require_admin(actor):
+    if user_role(actor) != "admin":
+        raise PermissionError("Chỉ Admin mới được quản lý tài khoản nhân viên.")
+
+
+def _require_staff(username):
+    username = (username or "").strip()
+    if not run("SELECT 1 FROM users WHERE username=? AND role='staff'", (username,))[0]:
+        raise ValueError("Không tìm thấy tài khoản Staff.")
+    return username
+
+
+def staff_accounts(actor):
+    _require_admin(actor)
+    rows = run("SELECT username,is_active,created_at FROM users"
+               " WHERE role='staff' ORDER BY username")[0]
+    return [{**r, "is_active": bool(r["is_active"])} for r in rows]
+
+
+def set_staff_active(actor, username, is_active):
+    _require_admin(actor)
+    run("UPDATE users SET is_active=?, fails=0, locked_until=0 WHERE username=?",
+        (int(bool(is_active)), _require_staff(username)))
+
+
+def reset_staff_password(actor, username, password):
+    _require_admin(actor)
+    if len(password or "") < 8:
+        raise ValueError("Mật khẩu mới phải có ít nhất 8 ký tự.")
+    username, salt = _require_staff(username), os.urandom(16)
+    run("UPDATE users SET salt=?, password_hash=?, fails=0, locked_until=0 WHERE username=?",
+        (salt.hex(), _hash(password, salt), username))
 
 
 def user_role(user):
