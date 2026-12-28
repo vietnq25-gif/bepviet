@@ -13,11 +13,18 @@ Supabase:
     SUPABASE_SECRET_KEY = "sb_secret_..."
     SECRET_KEY = "chuoi-ngau-nhien-dai"
 
-SQLite (tài khoản quản trị là `admin`):
+SQLite (tài khoản quản trị là `admin`; chỉ dùng demo/local hoặc môi trường có ổ đĩa bền vững):
 
     DB_BACKEND = "sqlite"
     ADMIN_PASSWORD = "mat-khau-manh"
     SECRET_KEY = "chuoi-ngau-nhien-dai"
+    # Tùy chọn: đường dẫn file SQLite
+    SQLITE_PATH = "bepviet.db"
+
+Bật chatbot AI Gemini (tùy chọn, giữ chatbot dự phòng nếu API lỗi):
+
+    GOOGLE_API_KEY = "..."  # hoặc GEMINI_API_KEY
+    GEMINI_MODEL = "gemini-2.5-flash"
 
 Nhận chuyển khoản VietQR:
 
@@ -34,7 +41,10 @@ Số điện thoại chatbot đưa cho khách (tùy chọn):
 share.streamlit.io → Create app → chọn repo, file `app.py` → Advanced settings → dán secrets → Deploy.
 
 ## Lưu ý
-- SQLite trên Streamlit Cloud có thể mất dữ liệu khi app khởi động lại.
+- Supabase là backend mặc định. Chỉ chọn SQLite bằng DB_BACKEND = "sqlite"; hai backend dùng hai kho dữ liệu riêng, không tự đồng bộ hoặc di chuyển dữ liệu.
+- SQLite trên Streamlit Cloud có thể mất dữ liệu khi app khởi động lại hoặc đổi máy; chỉ dùng demo nếu chấp nhận dữ liệu thử nghiệm, hoặc cấu hình SQLITE_PATH tới ổ đĩa bền vững được nền tảng hỗ trợ.
+- Chatbot AI chỉ nhận câu hỏi chung và thông tin thực đơn công khai. Tra cứu đơn hàng vẫn xử lý cục bộ theo tài khoản đã đăng nhập; chatbot không tự sửa đơn, hủy đơn hoặc xác nhận thanh toán.
+- Không commit API key hoặc Secrets lên GitHub.
 - QR không tự xác nhận tiền về: Admin kiểm tra app ngân hàng rồi đánh dấu trong trang Quản trị.
 
 
