@@ -187,9 +187,13 @@ def reply(question, menu, orders=None, points=0, phone=None, api_key=None, model
                     detail = error_data.get("error", {}).get("message", "")
                 except (ValueError, AttributeError):
                     detail = ""
-            print(f"Gemini API HTTP error: {status}; {detail[:300]}")
-            return (f"Trợ lý AI chưa phản hồi được (HTTP {status}). "
-                    "Bạn kiểm tra quyền sử dụng Gemini API và tên model trong Secrets nhé.")
+            safe_detail = re.sub(r"(AIza[0-9A-Za-z_-]{20,})", "[đã ẩn]", detail)[:300]
+            print(f"Gemini API HTTP error: {status}; {safe_detail}")
+            if safe_detail:
+                return (f"Gemini API trả về HTTP {status}: {safe_detail}. "
+                        "Thông báo này giúp xác định lỗi model, quyền API hoặc cấu hình dự án.")
+            return (f"Gemini API trả về HTTP {status} nhưng không có nội dung chi tiết. "
+                    "Hãy kiểm tra Logs của ứng dụng để xem phản hồi từ Google.")
         except (requests.RequestException, KeyError, IndexError, TypeError, ValueError) as exc:
             print(f"Gemini API error: {type(exc).__name__}: {str(exc)[:300]}")
             return ("Trợ lý AI đang gặp lỗi kết nối hoặc dữ liệu phản hồi. "
