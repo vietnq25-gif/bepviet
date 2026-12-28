@@ -4,6 +4,7 @@ Read-only: it never cancels orders or moves money. `orders` must contain
 only the signed-in customer's orders, newest first.
 """
 import re
+import requests
 import unicodedata
 
 
@@ -104,7 +105,7 @@ def order_reply(q, orders, points, contact):
             f"Tổng: {money(order['total'])}, {paid_text(order)}.")
 
 
-def reply(question, menu, orders=None, points=0, phone=None):
+def reply(question, menu, orders=None, points=0, phone=None, api_key=None, model="gemini-2.5-flash"):
     """orders=None means the visitor is not signed in."""
     q = plain(question)
     contact = f"gọi quán qua số {phone}" if phone else "liên hệ trực tiếp với quán"
@@ -126,4 +127,48 @@ def reply(question, menu, orders=None, points=0, phone=None):
         return "Ít calo nhất: " + ", ".join(sorted(menu, key=lambda n: menu[n][2])[:3])
     if has("thanh toan|chuyen khoan|qr|cod|tien mat", q):
         return "Quán nhận VietQR, chuyển khoản, COD và trả tại quầy."
+
+    # Keep account/order questions local. Only general food and service questions
+    # are sent to Gemini, with public menu facts and no customer/order data.
+    if api_key:
+        menu_context = [
+            {
+                "name": name,
+                "category": values[0],
+                "price_vnd": values[1],
+                "calories": values[2],
+                "allergens": values[3] or "Chưa ghi nhận",
+            }
+            for name, values in menu.items()
+        ]
+        prompt = (
+            "Bạn là trợ lý chăm sóc khách hàng của nhà hàng Bếp Việt. "
+            "Trả lời bằng tiếng Việt, thân thiện, ngắn gọn và rõ ràng. "
+            "Chỉ khẳng định giá, calo, thành phần và dị ứng khi có trong dữ liệu thực đơn. "
+            "Không tự bịa món, giá, khuyến mãi, thời gian giao hàng hoặc chính sách. "
+            "Nếu thiếu dữ liệu, nói rõ chưa có thông tin và hướng dẫn liên hệ quán. "
+            "Không yêu cầu mật khẩu, OTP, số thẻ hoặc thông tin tài khoản ngân hàng. "
+            "Không tự hủy đơn, sửa đơn, xác nhận thanh toán hay hứa hoàn tiền. "
+            "Câu hỏi về đơn hàng đã được xử lý an toàn ở lớp hệ thống trước đó.\n\n"
+            f"Thực đơn hiện có (JSON): {menu_context}\n\n"
+            f"Câu hỏi khách hàng: {question}"
+        )
+        try:
+            response = requests.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                headers={"x-goog-api-key": str(api_key), "Content-Type": "application/json"},
+                json={
+                    "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                    "generationConfig": {"temperature": 0.35, "maxOutputTokens": 600},
+                },
+                timeout=20,
+            )
+            response.raise_for_status()
+            payload = response.json()
+            answer = payload["candidates"][0]["content"]["parts"][0]["text"].strip()
+            if answer:
+                return answer[:4000]
+        except (requests.RequestException, KeyError, IndexError, TypeError, ValueError):
+            # Graceful fallback keeps the existing assistant available during API issues.
+            pass
     return HELP
