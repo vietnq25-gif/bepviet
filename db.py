@@ -23,6 +23,8 @@ import streamlit as st
 from cryptography.fernet import Fernet
 from supabase import create_client
 
+import shop
+
 
 def secret(key):
     """Read a value from Streamlit Community Cloud Secrets."""
@@ -381,3 +383,78 @@ def menu():
 
     return result
 
+
+def cancel_order(user, order_id):
+    """Cancel the customer's own order while it is still pending."""
+    response = (
+        _supabase_client().table("bv_app_orders").update({"status": "Đã hủy"})
+        .eq("id", int(order_id)).eq("username", user).eq("status", "Chờ xác nhận")
+        .execute()
+    )
+    return bool(response.data)
+
+
+def _require_admin_role(actor):
+    if user_role(actor) != "admin":
+        raise PermissionError("Chỉ Admin mới được thực hiện thao tác này.")
+
+
+def settings():
+    rows = (_supabase_client().table("bv_store_settings")
+            .select("delivery_fee,min_order_amount,is_open,phone")
+            .eq("id", 1).execute().data or [])
+    if not rows:
+        return dict(shop.DEFAULTS)
+    row = rows[0]
+    return {"delivery_fee": int(float(row["delivery_fee"] or 0)),
+            "min_order_amount": int(float(row["min_order_amount"] or 0)),
+            "is_open": bool(row["is_open"]), "phone": row["phone"] or ""}
+
+
+def save_settings(actor, **values):
+    _require_admin_role(actor)
+    _supabase_client().table("bv_store_settings").update(values).eq("id", 1).execute()
+
+
+def categories():
+    rows = (_supabase_client().table("bv_categories").select("name")
+            .eq("is_active", True).order("display_order").execute().data or [])
+    return [r["name"] for r in rows]
+
+
+def admin_menu(actor):
+    """All dishes, including hidden ones."""
+    _require_admin_role(actor)
+    client = _supabase_client()
+    names = {r["id"]: r["name"] for r in
+             client.table("bv_categories").select("id,name").execute().data or []}
+    rows = (client.table("bv_menu_items")
+            .select("name,category_id,price,calories,allergens,image_url,is_available")
+            .order("display_order").execute().data or [])
+    return [{"name": r["name"], "category": names.get(r["category_id"], "Khác"),
+             "price": int(float(r["price"])), "kcal": int(r["calories"] or 0),
+             "allergens": r["allergens"] or [], "image": r["image_url"] or "",
+             "available": bool(r["is_available"])} for r in rows]
+
+
+def save_dish(actor, *, name, category, price, kcal, allergens, image, available, new):
+    _require_admin_role(actor)
+    name = name.strip()
+    error = shop.check_dish(name, price, image)
+    if error:
+        return error
+    client = _supabase_client()
+    found = client.table("bv_categories").select("id").eq("name", category).execute().data
+    row = {"category_id": found[0]["id"] if found else None, "price": price,
+           "calories": kcal, "allergens": allergens, "image_url": image,
+           "is_available": available}
+    if not new:
+        client.table("bv_menu_items").update(row).eq("name", name).execute()
+        return None
+    slug = shop.slugify(name)
+    table = client.table("bv_menu_items")
+    if (table.select("name").eq("name", name).execute().data
+            or client.table("bv_menu_items").select("name").eq("slug", slug).execute().data):
+        return "Món này đã có."
+    client.table("bv_menu_items").insert(
+        {**row, "name": name, "slug": slug, "display_order": 100}).execute()
