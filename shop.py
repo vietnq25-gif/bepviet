@@ -1,4 +1,5 @@
 """Store rules shared by the UI and both database backends."""
+import hashlib
 import re
 import unicodedata
 
@@ -31,3 +32,13 @@ def slugify(name):
     text = unicodedata.normalize("NFD", name.lower().replace("đ", "d"))
     text = "".join(c for c in text if not unicodedata.combining(c))
     return re.sub(r"[^a-z0-9]+", "-", text).strip("-")
+
+
+def social_username(issuer, subject, label):
+    """Stable account name for a Google/Facebook identity.
+
+    "~" is reserved, so a password account can never claim one of these names.
+    """
+    tag = hashlib.sha256(f"{issuer}|{subject}".encode()).hexdigest()[:16]
+    name = (label or "khach").split("@")[0].replace("~", "").strip()[:30]
+    return f"{name or 'khach'}~{tag}"

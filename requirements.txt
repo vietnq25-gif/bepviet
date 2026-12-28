@@ -3,3 +3,4 @@ pandas==3.0.5
 requests==2.34.2
 streamlit==1.69.0
 supabase==2.34.3
+authlib==1.10.0

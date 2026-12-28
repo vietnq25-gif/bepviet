@@ -402,6 +402,24 @@ def auth_form(key, label, action):
                 st.session_state.role = db.user_role(u)
                 st.rerun()
 
+def social_providers():
+    """Only providers that are fully configured in secrets get a button."""
+    auth = db.secret("auth") or {}
+    if not (auth.get("redirect_uri") and auth.get("cookie_secret")):
+        return []
+    keys = ("client_id", "client_secret", "server_metadata_url")
+    return [(name, label) for name, label in (("google", "Google"), ("auth0", "Facebook"))
+            if all((auth.get(name) or {}).get(k) for k in keys)]
+
+providers = social_providers()
+social_error = None
+if providers and not st.session_state.user and st.user.get("is_logged_in"):
+    name, social_error = db.social_login(
+        st.user.get("iss"), st.user.get("sub"), st.user.get("email") or st.user.get("name"))
+    if name:
+        st.session_state.user = name
+        st.session_state.role = db.user_role(name)
+
 with st.sidebar:
     st.markdown("<div class='brand'><b>Bếp Việt 🍜</b><p>Nóng hổi, giao tận tay</p></div>",
                 unsafe_allow_html=True)
@@ -415,9 +433,11 @@ with st.sidebar:
                   use_container_width=True)
     st.divider()
     if st.session_state.user:
-        st.markdown(f"**Xin chào, {st.session_state.user}** 👋")
+        st.markdown(f"**Xin chào, {st.session_state.user.split('~')[0]}** 👋")
         if st.button("Đăng xuất", icon=":material/logout:", use_container_width=True):
             st.session_state.clear()
+            if providers and st.user.get("is_logged_in"):
+                st.logout()
             st.rerun()
     else:
         t1, t2 = st.tabs(["Đăng nhập", "Đăng ký"])
@@ -425,4 +445,11 @@ with st.sidebar:
             auth_form("in", "Đăng nhập", db.login)
         with t2:
             auth_form("up", "Tạo tài khoản", db.register)
+        if social_error:
+            st.error(social_error)
+            st.button("Thoát tài khoản này", on_click=st.logout)
+        else:
+            for provider, label in providers:
+                st.button(f"Đăng nhập bằng {label}", key=f"oauth_{provider}",
+                          on_click=st.login, args=(provider,), use_container_width=True)
 PAGES[st.session_state.page][0]()
