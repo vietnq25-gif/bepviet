@@ -51,7 +51,7 @@ def cancel(o, contact):
     if o["status"] == "Đã hủy":
         return f"{code} đã được hủy rồi."
     if o["status"] == "Chờ xác nhận":
-        return f"{code} chưa được quán xác nhận. Hãy {contact} sớm để hủy."
+        return f"{code} chưa được xác nhận. Bạn vào mục 'Đơn của tôi' để tự hủy."
     return f"{code} đang ở trạng thái '{o['status']}' nên có thể không hủy được. Hãy {contact}."
 
 

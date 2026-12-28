@@ -9,6 +9,7 @@ import sqlite3
 import time
 from contextlib import closing
 
+import shop
 from db import _hash, cipher, secret
 
 PATH = "bepviet.db"
@@ -35,7 +36,12 @@ CREATE TABLE IF NOT EXISTS users(
     created_at TEXT);
 CREATE TABLE IF NOT EXISTS menu(
     name TEXT PRIMARY KEY, category TEXT, price INTEGER, kcal INTEGER,
-    allergens TEXT, image TEXT);
+    allergens TEXT, image TEXT, available INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS settings(
+    id INTEGER PRIMARY KEY CHECK(id = 1), delivery_fee INTEGER NOT NULL DEFAULT 0,
+    min_order_amount INTEGER NOT NULL DEFAULT 0, is_open INTEGER NOT NULL DEFAULT 1,
+    phone TEXT NOT NULL DEFAULT '');
+INSERT OR IGNORE INTO settings(id) VALUES(1);
 CREATE TABLE IF NOT EXISTS orders(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     username TEXT NOT NULL REFERENCES users(username),
@@ -74,9 +80,11 @@ def init():
             conn.execute("ALTER TABLE users ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1")
         if "created_at" not in columns:
             conn.execute("ALTER TABLE users ADD COLUMN created_at TEXT")
+    if "available" not in {c["name"] for c in run("PRAGMA table_info(menu)")[0]}:
+        run("ALTER TABLE menu ADD COLUMN available INTEGER NOT NULL DEFAULT 1")
     if not run("SELECT 1 FROM menu LIMIT 1")[0]:
         for *row, image in MENU_SEED:
-            run("INSERT OR IGNORE INTO menu VALUES(?,?,?,?,?,?)", (*row, IMG.format(image)))
+            run("INSERT OR IGNORE INTO menu(name,category,price,kcal,allergens,image) VALUES(?,?,?,?,?,?)", (*row, IMG.format(image)))
     password = secret("ADMIN_PASSWORD")
     if password and not run("SELECT 1 FROM users WHERE role='admin'")[0]:
         _create("admin", str(password), "admin")
@@ -84,7 +92,7 @@ def init():
 
 def menu():
     return {r["name"]: (r["category"], r["price"], r["kcal"], r["allergens"], r["image"])
-            for r in run("SELECT * FROM menu")[0]}
+            for r in run("SELECT * FROM menu WHERE available=1")[0]}
 
 
 def register(user, password):
@@ -209,3 +217,49 @@ def update_order(order_id, status, paid, *, actor=None):
 def points(user):
     rows = run("SELECT points FROM users WHERE username=?", (user,))[0]
     return rows[0]["points"] if rows else 0
+
+
+def cancel_order(user, order_id):
+    with closing(sqlite3.connect(PATH)) as conn, conn:
+        return conn.execute(
+            "UPDATE orders SET status='Đã hủy' WHERE id=? AND username=? AND status='Chờ xác nhận'",
+            (order_id, user)).rowcount == 1
+
+
+def settings():
+    row = run("SELECT delivery_fee,min_order_amount,is_open,phone FROM settings WHERE id=1")[0][0]
+    return {**row, "is_open": bool(row["is_open"])}
+
+
+def save_settings(actor, *, delivery_fee, min_order_amount, is_open, phone):
+    _require_admin(actor)
+    run("UPDATE settings SET delivery_fee=?, min_order_amount=?, is_open=?, phone=? WHERE id=1",
+        (delivery_fee, min_order_amount, int(is_open), phone))
+
+
+def categories():
+    return ["Món chính", "Món nước", "Món chay", "Đồ uống", "Ăn vặt", "Tráng miệng", "Healthy"]
+
+
+def admin_menu(actor):
+    _require_admin(actor)
+    return [{**r, "allergens": [a for a in r["allergens"].split(",") if a],
+             "available": bool(r["available"])} for r in run("SELECT * FROM menu")[0]]
+
+
+def save_dish(actor, *, name, category, price, kcal, allergens, image, available, new):
+    _require_admin(actor)
+    name = name.strip()
+    error = shop.check_dish(name, price, image)
+    if error:
+        return error
+    values = (category, price, kcal, ",".join(allergens), image, int(available), name)
+    if not new:
+        run("UPDATE menu SET category=?,price=?,kcal=?,allergens=?,image=?,available=?"
+            " WHERE name=?", values)
+        return None
+    try:
+        run("INSERT INTO menu(category,price,kcal,allergens,image,available,name)"
+            " VALUES(?,?,?,?,?,?,?)", values)
+    except sqlite3.IntegrityError:
+        return "Món này đã có."

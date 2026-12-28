@@ -5,6 +5,7 @@ import requests
 import streamlit as st
 import chatbot
 import db
+import shop
 
 if db.secret("DB_BACKEND") == "sqlite":
     import db_sqlite as db
@@ -122,17 +123,25 @@ def page_cart():
         if cart[n] == 0:
             del cart[n]
             st.rerun()
-    total = sum(MENU[n][1] * q for n, q in cart.items())
+    subtotal = sum(MENU[n][1] * q for n, q in cart.items())
+    delivery = st.radio("Nhận hàng", ["Giao tận nơi", "Tại quán"], horizontal=True) == "Giao tận nơi"
+    store = db.settings()
+    fee, blocked = shop.delivery_charge(subtotal, delivery, store)
+    total = subtotal + fee
+    if fee:
+        st.write(f"Tạm tính: {money(subtotal)} · Phí giao: {money(fee)}")
     st.subheader(f"Tổng: {money(total)}")
+    if blocked:
+        st.warning(blocked)
     people = st.number_input("Chia tiền nhóm (số người)", 1, 20, 1)
     if people > 1:
         st.info(f"Mỗi người khoảng {money(-(-total // people))}")
     if not st.session_state.user:
         return st.warning("Đăng nhập ở thanh bên để đặt hàng.")
-    method = st.radio("Thanh toán", ["Chuyển khoản / VietQR", "Tiền mặt khi nhận (COD)", "Trả tại quầy"])
+    method = st.radio("Thanh toán", ["Chuyển khoản / VietQR", "Tiền mặt khi nhận (COD)" if delivery else "Trả tại quầy"])
     transfer = method.startswith("Chuyển")
     phone = st.text_input("Số điện thoại")
-    address = st.text_input("Địa chỉ giao hàng (hoặc số bàn)")
+    address = st.text_input("Địa chỉ giao hàng" if delivery else "Số bàn hoặc giờ đến lấy")
     note = st.text_input("Ghi chú")
     bank = holder = account = ""
     if transfer:
@@ -140,13 +149,15 @@ def page_cart():
         bank = st.selectbox("Ngân hàng", bank_list(), index=None, placeholder="Chọn ngân hàng")
         holder = st.text_input("Tên chủ tài khoản").upper().strip()
         account = st.text_input("Số tài khoản").strip()
-    if st.button("Đặt hàng", type="primary"):
+    if st.button("Đặt hàng", type="primary", disabled=bool(blocked)):
         if transfer and not all(OWNER.get(k) for k in ("bank", "display", "name", "acc")):
             st.error("Cửa hàng chưa cấu hình thông tin nhận chuyển khoản. Vui lòng chọn COD hoặc liên hệ cửa hàng.")
         elif not re.fullmatch(r"0\d{9}", phone) or not address.strip():
             st.error("Nhập số điện thoại 10 số và địa chỉ.")
         elif transfer and not (bank and holder and re.fullmatch(r"\d{6,19}", account)):
             st.error("Chọn ngân hàng, nhập tên và số tài khoản (6–19 chữ số).")
+        elif shop.delivery_charge(subtotal, delivery, db.settings()) != (fee, None):
+            st.error("Quy định của quán vừa thay đổi, vui lòng tải lại trang.")
         else:
             oid = db.add_order(username=st.session_state.user, total=total, method=method,
                                items=", ".join(f"{n} x{q}" for n, q in cart.items()),
@@ -169,12 +180,18 @@ def page_orders():
             st.write("Đã thanh toán ✅" if o["paid"] else "Chưa xác nhận thanh toán")
             if not o["paid"] and o["method"].startswith("Chuyển") and o["status"] != "Đã hủy":
                 show_qr(o["id"], o["total"])
+            if o["status"] == "Chờ xác nhận":
+                sure = st.checkbox("Tôi muốn hủy đơn này", key=f"sure{o['id']}")
+                if st.button("Hủy đơn", key=f"cancel{o['id']}", disabled=not sure):
+                    if db.cancel_order(u, o["id"]):
+                        st.rerun()
+                    st.error("Quán đã nhận đơn nên không hủy được nữa.")
 
 def reply(q):
     user = st.session_state.user
     return chatbot.reply(q, MENU, orders=db.orders(user) if user else None,
                          points=db.points(user) if user else 0,
-                         phone=db.secret("SHOP_PHONE"))
+                         phone=db.settings()["phone"] or db.secret("SHOP_PHONE"))
 
 def page_chat():
     st.header("Trợ lý Bếp Việt")
@@ -183,6 +200,45 @@ def page_chat():
         log += [("user", q), ("assistant", reply(q))]
     for role, text in log:
         st.chat_message(role).text(text)
+
+def admin_settings(actor):
+    with st.expander("Cài đặt quán"):
+        now = db.settings()
+        with st.form("settings_form", border=False):
+            is_open = st.toggle("Quán đang mở cửa", now["is_open"])
+            fee = st.number_input("Phí giao hàng (đ)", 0, 500000, now["delivery_fee"], 1000)
+            minimum = st.number_input("Đơn giao tối thiểu (đ)", 0, 5000000, now["min_order_amount"], 5000)
+            phone = st.text_input("Số điện thoại quán", now["phone"])
+            if st.form_submit_button("Lưu cài đặt"):
+                db.save_settings(actor, delivery_fee=fee, min_order_amount=minimum,
+                                 is_open=is_open, phone=phone.strip())
+                st.success("Đã lưu.")
+
+def admin_menu_editor(actor):
+    with st.expander("Quản lý thực đơn"):
+        dishes = {d["name"]: d for d in db.admin_menu(actor)}
+        choice = st.selectbox("Món", ["➕ Món mới", *dishes], key="dish_choice",
+                              format_func=lambda n: n if n not in dishes or dishes[n]["available"] else f"{n} (đang ẩn)")
+        new = choice not in dishes
+        d = dishes.get(choice, {"category": None, "price": 30000, "kcal": 0,
+                                "allergens": [], "image": "", "available": True})
+        cats = db.categories()
+        with st.form(f"dish_{choice}", border=False):
+            name = st.text_input("Tên món") if new else choice
+            category = st.selectbox("Loại", cats, index=cats.index(d["category"]) if d["category"] in cats else 0)
+            price = st.number_input("Giá (đ)", 0, 10000000, d["price"], 1000)
+            kcal = st.number_input("Calo (kcal)", 0, 5000, d["kcal"], 10)
+            allergens = st.multiselect("Dị ứng", sorted({*shop.ALLERGENS, *d["allergens"]}), d["allergens"])
+            image = st.text_input("Link ảnh (https://...)", d["image"]).strip()
+            available = st.checkbox("Đang bán", d["available"])
+            if st.form_submit_button("Lưu món", type="primary"):
+                error = db.save_dish(actor, name=name, category=category, price=price, kcal=kcal,
+                                     allergens=allergens, image=image, available=available, new=new)
+                if error:
+                    st.error(error)
+                else:
+                    st.toast(f"Đã lưu {name}")
+                    st.rerun()
 
 def page_admin():
     st.header("Quản trị")
@@ -264,6 +320,10 @@ def page_admin():
                             st.success("Đã đặt lại mật khẩu. Hãy gửi mật khẩu mới cho nhân viên qua kênh riêng.")
                         except ValueError as exc:
                             st.error(str(exc))
+
+    if role == "admin":
+        admin_settings(actor)
+        admin_menu_editor(actor)
 
     rows = db.orders(actor=actor)
     if not rows:
