@@ -229,7 +229,7 @@ def reply(q):
         points=db.points(user) if user else 0,
         phone=db.settings()["phone"] or db.secret("SHOP_PHONE"),
         api_key=db.secret("GOOGLE_API_KEY") or db.secret("GEMINI_API_KEY"),
-        model=db.secret("GEMINI_MODEL") or "gemini-2.5-flash",
+        model=db.secret("GEMINI_MODEL") or "gemini-3.8-flash",
     )
 
 def page_chat():
