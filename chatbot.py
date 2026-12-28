@@ -177,7 +177,14 @@ def reply(question, menu, orders=None, points=0, phone=None, api_key=None, model
             answer = payload["candidates"][0]["content"]["parts"][0]["text"].strip()
             if answer:
                 return answer[:4000]
-        except (requests.RequestException, KeyError, IndexError, TypeError, ValueError):
-            # Graceful fallback keeps the existing assistant available during API issues.
-            pass
+        except requests.HTTPError as exc:
+            # Log provider status and a short response body, never the API key.
+            detail = ""
+            if exc.response is not None:
+                detail = (exc.response.text or "")[:500]
+            status = exc.response.status_code if exc.response is not None else "unknown"
+            print(f"Gemini API HTTP error: {status}; {detail}")
+        except (requests.RequestException, KeyError, IndexError, TypeError, ValueError) as exc:
+            # Keep fallback behavior, but make failures visible in Streamlit logs.
+            print(f"Gemini API error: {type(exc).__name__}: {str(exc)[:300]}")
     return HELP
