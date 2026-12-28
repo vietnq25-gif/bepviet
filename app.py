@@ -361,27 +361,111 @@ def page_admin():
 
     rows = db.orders(actor=actor)
     if not rows:
-        return st.info("Chưa có đơn.")
+        st.info("Chưa có đơn hàng.")
+        return
+
     df = pd.DataFrame(rows)
+    active_orders = df[df["status"] != "Đã hủy"] if "status" in df else df
+    pending_count = int((df["status"] == "Chờ xác nhận").sum())
+    preparing_count = int((df["status"] == "Đang chuẩn bị").sum())
+    delivery_count = int((df["status"] == "Đang giao").sum())
+    completed_count = int((df["status"] == "Hoàn thành").sum())
+
+    st.markdown(
+        "<div class='admin-orders-heading'><span>TRUNG TÂM VẬN HÀNH</span>"
+        "<h2>Quản lý đơn hàng</h2><p>Theo dõi và xử lý đơn hàng tại Bếp Việt.</p></div>",
+        unsafe_allow_html=True
+    )
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric("Tổng đơn", len(df))
+    k2.metric("Chờ xác nhận", pending_count)
+    k3.metric("Đang xử lý", preparing_count + delivery_count)
+    k4.metric("Hoàn thành", completed_count)
     if role == "admin":
-        st.metric("Doanh thu đã thu", money(int(df.loc[(df.paid == 1) & (df.status != "Đã hủy"), "total"].sum())))
-    # Staff không được xem doanh thu hoặc dữ liệu ngân hàng của khách hàng.
+        revenue = int(active_orders.loc[active_orders["paid"] == 1, "total"].sum())
+        st.metric("Doanh thu đã thu", money(revenue), help="Chỉ tính đơn đã thanh toán và chưa bị hủy.")
+
+    st.markdown("#### Danh sách đơn hàng")
+    with st.container(border=True):
+        f1, f2 = st.columns([1.7, 1])
+        search_order = f1.text_input(
+            "Tìm đơn hàng",
+            placeholder="Mã đơn, khách hàng, món ăn...",
+            key="admin_order_search"
+        ).strip().casefold()
+        status_filter = f2.selectbox(
+            "Lọc trạng thái",
+            ["Tất cả trạng thái", *STATUS],
+            key="admin_order_status_filter"
+        )
+
+    visible = list(rows)
+    if status_filter != "Tất cả trạng thái":
+        visible = [r for r in visible if r.get("status") == status_filter]
+    if search_order:
+        visible = [
+            r for r in visible
+            if search_order in str(r.get("id", "")).casefold()
+            or search_order in str(r.get("username", "")).casefold()
+            or search_order in str(r.get("items", "")).casefold()
+            or search_order in str(r.get("phone", "")).casefold()
+        ]
+
+    st.caption(f"Đang hiển thị {len(visible)} / {len(rows)} đơn hàng")
     hidden_columns = ["acc_enc", "points_awarded"]
     if role == "staff":
         hidden_columns += ["bank", "holder", "acc_last4"]
-    st.dataframe(df.drop(columns=hidden_columns, errors="ignore"), hide_index=True)
-    o = st.selectbox("Cập nhật đơn", rows, format_func=lambda r: f"BV{r['id']} · {r['status']}")
-    status = st.selectbox("Trạng thái", STATUS, index=STATUS.index(o["status"]), key=f"s{o['id']}")
-    if role == "admin":
-        paid = st.checkbox("Đã nhận tiền", bool(o["paid"]), key=f"p{o['id']}")
+    if visible:
+        view_df = pd.DataFrame(visible).drop(columns=hidden_columns, errors="ignore")
+        st.dataframe(view_df, hide_index=True, use_container_width=True)
     else:
-        paid = bool(o["paid"])
-        st.caption("Trạng thái thanh toán: " + ("Đã nhận tiền" if paid else "Chưa xác nhận"))
-    if st.button("Lưu"):
-        db.update_order(o["id"], status, paid, actor=actor)
-        st.rerun()
-    if role == "admin" and o["acc_enc"] and db.cipher() and st.checkbox("Xem số TK khách để hoàn tiền"):
-        st.code(db.cipher().decrypt(o["acc_enc"]).decode())
+        st.info("Không tìm thấy đơn hàng phù hợp với bộ lọc.")
+
+    st.markdown("#### Cập nhật đơn hàng")
+    if not visible:
+        st.caption("Hãy điều chỉnh bộ lọc để chọn đơn cần cập nhật.")
+        return
+    order_labels = {
+        f"BV{r['id']} · {r['status']} · {r.get('username', 'Khách hàng')}": r
+        for r in visible
+    }
+    selected_label = st.selectbox("Chọn đơn cần xử lý", list(order_labels), key="admin_order_selected")
+    o = order_labels[selected_label]
+    with st.container(border=True):
+        c1, c2, c3 = st.columns(3)
+        c1.markdown(f"**Mã đơn**\n\nBV{o['id']}")
+        c2.markdown(f"**Khách hàng**\n\n{o.get('username', '—')}")
+        c3.markdown(f"**Giá trị đơn**\n\n{money(o['total'])}")
+        st.markdown(f"**Món đã đặt:** {o.get('items', '—')}")
+        st.markdown(f"**Thanh toán:** {'Đã nhận tiền' if o['paid'] else 'Chưa xác nhận'}")
+        if role == "staff":
+            st.caption("Nhân viên chỉ cập nhật trạng thái đơn; xác nhận thanh toán thuộc quyền Admin.")
+        u1, u2 = st.columns([1.4, 1])
+        status = u1.selectbox(
+            "Trạng thái đơn hàng",
+            STATUS,
+            index=STATUS.index(o["status"]),
+            key=f"admin_status_{o['id']}"
+        )
+        if role == "admin":
+            paid = u2.checkbox("Đã nhận tiền", bool(o["paid"]), key=f"admin_paid_{o['id']}")
+        else:
+            paid = bool(o["paid"])
+            u2.text_input(
+                "Trạng thái thanh toán",
+                value="Đã nhận tiền" if paid else "Chưa xác nhận",
+                disabled=True,
+                key=f"admin_paid_readonly_{o['id']}"
+            )
+        if st.button("Lưu thay đổi", type="primary", key=f"save_order_{o['id']}"):
+            db.update_order(o["id"], status, paid, actor=actor)
+            st.success(f"Đã cập nhật đơn BV{o['id']}.")
+            st.rerun()
+
+        if role == "admin" and o.get("acc_enc") and db.cipher():
+            with st.expander("Thông tin tài khoản hoàn tiền (Admin)"):
+                if st.checkbox("Xác nhận xem số tài khoản khách hàng", key=f"reveal_account_{o['id']}"):
+                    st.code(db.cipher().decrypt(o["acc_enc"]).decode())
 
 st.set_page_config("Bếp Việt", "🍜", layout="wide")
 st.markdown("""<style>
@@ -693,6 +777,16 @@ section.main [data-testid="stVerticalBlockBorderWrapper"] button[kind="primary"]
 @media(prefers-reduced-motion:reduce){
   .hero,.hero:before,.hero:after,.hero-copy{animation:none}
 }
+
+
+/* Admin order management */
+.admin-orders-heading{margin:10px 0 18px}
+.admin-orders-heading span{font-size:.72rem;font-weight:800;letter-spacing:.16em;color:#d84b32}
+.admin-orders-heading h2{font-size:2rem;color:#153d2f;margin:.2rem 0}
+.admin-orders-heading p{color:#65756d;margin:0}
+section.main [data-testid="stMetric"]{padding:16px 18px;border:1px solid rgba(21,61,47,.10);border-radius:18px;background:linear-gradient(145deg,#fff,#f7faf4);box-shadow:0 7px 20px rgba(20,54,40,.045)}
+section.main [data-testid="stMetricLabel"]{color:#587064;font-weight:600}
+section.main [data-testid="stMetricValue"]{color:#153d2f;font-weight:800}
 
 </style>""", unsafe_allow_html=True)
 db.init()
