@@ -1,25 +1,38 @@
-# Bếp Việt - app đặt đồ ăn thức uống (Streamlit + SQLite)
+# Bếp Việt - app đặt đồ ăn thức uống (Streamlit)
+
+Database: Supabase (mặc định, lưu lâu dài) hoặc SQLite (chạy máy / demo môn học).
 
 ## Chạy máy
     pip install -r requirements.txt
     streamlit run app.py
 
-Tạo `.streamlit/secrets.toml` (KHÔNG đưa lên GitHub):
+## Secrets (`.streamlit/secrets.toml`, KHÔNG đưa lên GitHub)
+Supabase:
 
-    ADMIN_PASSWORD = "mat-khau-manh-cua-ban"
+    SUPABASE_URL = "https://<project>.supabase.co"
+    SUPABASE_SECRET_KEY = "sb_secret_..."
     SECRET_KEY = "chuoi-ngau-nhien-dai"
 
-## Đưa lên GitHub (tạo repo trống trước)
-    git init
-    git add .
-    git commit -m "Bep Viet app"
-    git branch -M main
-    git remote add origin https://github.com/<username>/bepviet.git
-    git push -u origin main
+SQLite (tài khoản quản trị là `admin`):
+
+    DB_BACKEND = "sqlite"
+    ADMIN_PASSWORD = "mat-khau-manh"
+    SECRET_KEY = "chuoi-ngau-nhien-dai"
+
+Nhận chuyển khoản VietQR:
+
+    BANK_CODE = "..."
+    BANK_DISPLAY_NAME = "..."
+    BANK_ACCOUNT_NAME = "..."
+    BANK_ACCOUNT_NUMBER = "..."
+
+Số điện thoại chatbot đưa cho khách (tùy chọn):
+
+    SHOP_PHONE = "..."
 
 ## Deploy
-share.streamlit.io → Create app → chọn repo, file `app.py` → Advanced settings → dán 2 dòng secrets → Deploy.
+share.streamlit.io → Create app → chọn repo, file `app.py` → Advanced settings → dán secrets → Deploy.
 
 ## Lưu ý
-- SQLite trên Streamlit Cloud có thể mất dữ liệu khi app khởi động lại. Chạy thật nên dùng Postgres (Supabase/Neon).
-- QR không tự xác nhận tiền về: chủ quán kiểm tra app ngân hàng rồi đánh dấu trong trang Quản trị.
+- SQLite trên Streamlit Cloud có thể mất dữ liệu khi app khởi động lại.
+- QR không tự xác nhận tiền về: Admin kiểm tra app ngân hàng rồi đánh dấu trong trang Quản trị.

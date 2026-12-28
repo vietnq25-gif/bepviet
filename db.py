@@ -120,7 +120,7 @@ def login(user, password):
     response = (
         _supabase_client()
         .table("bv_app_users")
-        .select("username,salt,password_hash,fails,locked_until,role")
+        .select("username,salt,password_hash,fails,locked_until,role,is_active")
         .eq("username", user)
         .limit(1)
         .execute()
@@ -143,6 +143,8 @@ def login(user, password):
         account["password_hash"], _hash(password, salt_bytes)
     )
     if valid:
+        if account.get("is_active") is False:
+            return "Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên."
         _supabase_client().table("bv_app_users").update(
             {"fails": 0, "locked_until": 0}
         ).eq("username", user).execute()

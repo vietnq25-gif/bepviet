@@ -3,7 +3,11 @@ from urllib.parse import quote
 import pandas as pd
 import requests
 import streamlit as st
+import chatbot
 import db
+
+if db.secret("DB_BACKEND") == "sqlite":
+    import db_sqlite as db
 
 OWNER = {
     "bank": str(db.secret("BANK_CODE") or "").strip(),
@@ -43,7 +47,7 @@ def show_qr(oid, total):
     b.caption("Quét bằng app ngân hàng, MoMo hoặc ZaloPay. Quán xác nhận sau khi nhận tiền.")
 
 def add(name):
-    st.session_state.cart[name] = st.session_state.cart.get(name, 0) + 1
+    st.session_state.cart[name] = min(st.session_state.cart.get(name, 0) + 1, 20)
     st.toast(f"Đã thêm {name}")
 
 
@@ -90,7 +94,7 @@ def page_menu():
             st.session_state.combo = random.choice(combos) if combos else ()
         combo = st.session_state.get("combo")
         if combo:
-            grid(list(combo), "spin")
+            grid([n for n in combo if n in MENU], "spin")
         elif combo == ():
             st.info("Chưa có combo phù hợp. Hãy tăng ngân sách hoặc bớt lọc dị ứng.")
     a, b, c = st.columns(3)
@@ -167,27 +171,15 @@ def page_orders():
                 show_qr(o["id"], o["total"])
 
 def reply(q):
-    q = q.lower()
-    if re.search("đơn|giao", q):
-        o = db.orders(st.session_state.user) if st.session_state.user else []
-        return f"Đơn BV{o[0]['id']}: {o[0]['status']}." if o else "Bạn đăng nhập và đặt đơn trước nhé."
-    if re.search("thanh toán|chuyển khoản|qr", q):
-        return "Quán nhận VietQR, chuyển khoản, COD và trả tại quầy."
-    for n, v in MENU.items():
-        if n.lower() in q:
-            return f"{n}: {money(v[1])}, {v[2]} kcal. Dị ứng: {v[3] or 'chưa ghi nhận'}."
-    m = re.search(r"(\d+)\s*(k|nghìn|ngàn)", q)
-    if m:
-        ok = [n for n, v in MENU.items() if v[1] <= int(m[1]) * 1000]
-        return "Vừa túi tiền: " + (", ".join(ok) or "chưa có món nào")
-    if re.search("healthy|giảm cân|ít calo", q):
-        return "Ít calo nhất: " + ", ".join(sorted(MENU, key=lambda n: MENU[n][2])[:3])
-    return "Bạn hỏi mình tên món, ngân sách (vd: 50k), món healthy, thanh toán hoặc đơn hàng nhé."
+    user = st.session_state.user
+    return chatbot.reply(q, MENU, orders=db.orders(user) if user else None,
+                         points=db.points(user) if user else 0,
+                         phone=db.secret("SHOP_PHONE"))
 
 def page_chat():
     st.header("Trợ lý Bếp Việt")
     log = st.session_state.setdefault("chat", [("assistant", "Chào bạn, hôm nay muốn ăn gì?")])
-    if q := st.chat_input("Ví dụ: có gì dưới 40k?"):
+    if q := st.chat_input("Ví dụ: đơn BV12 hoàn tiền thế nào?"):
         log += [("user", q), ("assistant", reply(q))]
     for role, text in log:
         st.chat_message(role).text(text)
@@ -226,7 +218,7 @@ def page_admin():
     if role == "admin":
         st.metric("Doanh thu đã thu", money(int(df.loc[(df.paid == 1) & (df.status != "Đã hủy"), "total"].sum())))
     # Staff không được xem doanh thu hoặc dữ liệu ngân hàng của khách hàng.
-    hidden_columns = ["acc_enc"]
+    hidden_columns = ["acc_enc", "points_awarded"]
     if role == "staff":
         hidden_columns += ["bank", "holder", "acc_last4"]
     st.dataframe(df.drop(columns=hidden_columns, errors="ignore"), hide_index=True)
@@ -269,6 +261,9 @@ db.init()
 # Lay thuc don tu Supabase
 MENU = db.menu()
 st.session_state.setdefault("cart", {})
+for _name in [n for n in st.session_state.cart if n not in MENU]:
+    del st.session_state.cart[_name]
+    st.toast(f"{_name} đã ngừng bán nên được bỏ khỏi giỏ")
 st.session_state.setdefault("user", None)
 st.session_state.setdefault("role", "customer")
 
