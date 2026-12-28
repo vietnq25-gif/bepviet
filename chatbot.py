@@ -112,7 +112,7 @@ def order_reply(q, orders, points, contact):
             f"Tổng: {money(order['total'])}, {paid_text(order)}.")
 
 
-def reply(question, menu, orders=None, points=0, phone=None, api_key=None, model="gemini-2.5-flash"):
+def reply(question, menu, orders=None, points=0, phone=None, api_key=None, model="gemini-3.8-flash"):
     """orders=None means the visitor is not signed in."""
     q = plain(question)
     contact = f"gọi quán qua số {phone}" if phone else "liên hệ trực tiếp với quán"
