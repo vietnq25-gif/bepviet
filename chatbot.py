@@ -61,7 +61,9 @@ def order_reply(q, orders, points, contact):
     code = re.search(r"\bbv\s*#?(\d+)", q)
     is_refund = has("hoan tien|hoan lai|tra lai tien|refund", q)
     is_cancel = has("huy", q)
-    is_problem = has("thieu|sai mon|nham mon|nguoi lanh|bi hong|bi do|khieu nai|phan anh", q)
+    # "gioi thieu" (recommendation request) must not be mistaken for "thieu mon".
+    q_problem = re.sub(r"\bgioi thieu\b", "", q)
+    is_problem = has("thieu|sai mon|nham mon|nguoi lanh|bi hong|bi do|khieu nai|phan anh", q_problem)
     is_change = has("doi (?:dia chi|so dien thoai|sdt|mon)|sua don|them mon vao don", q)
     is_paid = has("thanh toan|chuyen khoan|tien", q) and has("chua|roi|da nhan|nhan duoc", q)
     is_points = has("diem", q)
