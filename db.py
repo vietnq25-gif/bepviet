@@ -73,6 +73,7 @@ def register(user, password):
         "fails": 0,
         "locked_until": 0,
         "points": 0,
+        "is_active": True,
     }
     try:
         _supabase_client().table("bv_app_users").insert(row).execute()
@@ -104,6 +105,7 @@ def create_staff(actor, user, password):
         "locked_until": 0,
         "points": 0,
         "role": "staff",
+        "is_active": True,
     }
     try:
         _supabase_client().table("bv_app_users").insert(row).execute()
@@ -158,6 +160,68 @@ def login(user, password):
         }
     ).eq("username", user).execute()
     return "Sai tên đăng nhập hoặc mật khẩu."
+
+
+
+def staff_accounts(actor):
+    """List Staff accounts; only Admin may view this management list."""
+    if user_role(actor) != "admin":
+        raise PermissionError("Chỉ Admin mới được quản lý tài khoản nhân viên.")
+    response = (
+        _supabase_client()
+        .table("bv_app_users")
+        .select("username,is_active,created_at")
+        .eq("role", "staff")
+        .order("username")
+        .execute()
+    )
+    return response.data or []
+
+
+def set_staff_active(actor, username, is_active):
+    """Enable or disable a Staff account; Admin-only and Staff-only target."""
+    if user_role(actor) != "admin":
+        raise PermissionError("Chỉ Admin mới được quản lý tài khoản nhân viên.")
+    username = (username or "").strip()
+    if not username:
+        raise ValueError("Thiếu tên tài khoản nhân viên.")
+    response = (
+        _supabase_client()
+        .table("bv_app_users")
+        .update({"is_active": bool(is_active), "fails": 0, "locked_until": 0})
+        .eq("username", username)
+        .eq("role", "staff")
+        .execute()
+    )
+    if not response.data:
+        raise ValueError("Không tìm thấy tài khoản Staff.")
+
+
+def reset_staff_password(actor, username, password):
+    """Reset a Staff password without ever storing plaintext; Admin-only."""
+    if user_role(actor) != "admin":
+        raise PermissionError("Chỉ Admin mới được đặt lại mật khẩu nhân viên.")
+    username = (username or "").strip()
+    if len(password or "") < 8:
+        raise ValueError("Mật khẩu mới phải có ít nhất 8 ký tự.")
+    target = (
+        _supabase_client()
+        .table("bv_app_users")
+        .select("username")
+        .eq("username", username)
+        .eq("role", "staff")
+        .limit(1)
+        .execute()
+    )
+    if not target.data:
+        raise ValueError("Không tìm thấy tài khoản Staff.")
+    salt_bytes = os.urandom(16)
+    _supabase_client().table("bv_app_users").update({
+        "salt": salt_bytes.hex(),
+        "password_hash": _hash(password, salt_bytes),
+        "fails": 0,
+        "locked_until": 0,
+    }).eq("username", username).eq("role", "staff").execute()
 
 
 def user_role(user):
