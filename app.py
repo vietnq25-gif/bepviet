@@ -422,6 +422,100 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover{box-shadow:0 12px 28px rgb
 [data-testid="stSidebar"] button[kind="primary"]{background:#e4432d;border-color:#e4432d}
 [data-testid="stSidebar"] [data-testid="stTextInput"] button{border:0;padding:0 8px}
 [data-testid="stSidebar"] [data-testid="stTextInput"] button *{color:#14281f}
+
+/* Sidebar premium motion refresh */
+[data-testid="stSidebar"]{
+  background:
+    radial-gradient(circle at 12% 5%, rgba(255,194,51,.13), transparent 27%),
+    radial-gradient(circle at 100% 72%, rgba(228,67,45,.12), transparent 25%),
+    linear-gradient(160deg,#0b3025 0%,#104633 55%,#0b3025 100%);
+  border-right:1px solid rgba(255,255,255,.08);
+}
+[data-testid="stSidebar"] [data-testid="stSidebarContent"]{padding:1.15rem .9rem 1.5rem}
+.brand{
+  position:relative;overflow:hidden;
+  padding:24px 20px 22px;border-radius:24px 24px 66px 24px;
+  background:linear-gradient(135deg,#ffd45b 0%,#ffc233 58%,#f4a928 100%);
+  margin:4px 0 22px;
+  box-shadow:0 14px 30px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.45);
+  animation:brandEnter .75s cubic-bezier(.2,.8,.2,1) both;
+}
+.brand:before{
+  content:"";position:absolute;width:145px;height:145px;right:-48px;top:-72px;
+  border:1px solid rgba(15,61,46,.13);border-radius:50%;
+  box-shadow:0 0 0 14px rgba(15,61,46,.045),0 0 0 29px rgba(15,61,46,.035);
+}
+.brand:after{
+  content:"";position:absolute;top:-60%;left:-35%;width:25%;height:220%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);
+  transform:rotate(24deg);animation:brandShine 6s ease-in-out infinite;
+}
+[data-testid="stSidebar"] .brand b{
+  display:block;position:relative;z-index:1;
+  font:800 clamp(2rem,4vw,2.45rem) 'Bricolage Grotesque',sans-serif;
+  letter-spacing:-.045em;color:#103b2d;margin:0 0 3px;
+}
+[data-testid="stSidebar"] .brand p{
+  position:relative;z-index:1;color:#174735;margin:0;
+  font-size:1.02rem;font-weight:600;letter-spacing:-.02em;
+}
+[data-testid="stSidebar"] button{
+  min-height:54px;border-radius:17px;border:1px solid rgba(255,255,255,.16);
+  background:rgba(255,255,255,.045);justify-content:flex-start;
+  padding:0 18px;margin:7px 0;
+  box-shadow:0 4px 12px rgba(0,0,0,.06);
+  transition:transform .22s ease,background .22s ease,border-color .22s ease,box-shadow .22s ease;
+}
+[data-testid="stSidebar"] button:hover{
+  transform:translateX(5px);background:rgba(255,255,255,.12);
+  border-color:#ffc233;box-shadow:0 8px 20px rgba(0,0,0,.14);
+}
+[data-testid="stSidebar"] button[kind="primary"]{
+  color:#fff;background:linear-gradient(110deg,#e4432d,#f05a3d);
+  border-color:transparent;box-shadow:0 8px 20px rgba(228,67,45,.25);
+}
+[data-testid="stSidebar"] button[kind="primary"]:hover{
+  background:linear-gradient(110deg,#f05237,#e4432d);
+  box-shadow:0 11px 24px rgba(228,67,45,.32);
+}
+[data-testid="stSidebar"] [data-testid="stTabs"]{
+  margin-top:22px;padding:13px 13px 8px;border-radius:22px;
+  background:rgba(255,255,255,.065);border:1px solid rgba(255,255,255,.1);
+  box-shadow:0 12px 28px rgba(0,0,0,.1);
+  animation:authEnter .7s .18s ease both;
+}
+[data-testid="stSidebar"] [data-testid="stTabs"] button{
+  min-height:42px;margin:0 4px;border:0;border-radius:12px;
+  background:transparent;box-shadow:none;justify-content:center;padding:0 8px;
+}
+[data-testid="stSidebar"] [data-testid="stTabs"] button:hover{transform:translateY(-2px)}
+[data-testid="stSidebar"] [data-testid="stTextInput"] input{
+  min-height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.22);
+  background:#fff;color:#173b2e;transition:border-color .2s,box-shadow .2s;
+}
+[data-testid="stSidebar"] [data-testid="stTextInput"] input:focus{
+  border-color:#ffc233;box-shadow:0 0 0 3px rgba(255,194,51,.18);
+}
+[data-testid="stSidebar"] [data-testid="stTextInput"] label{
+  font-weight:600;color:#f4fbf1;
+}
+[data-testid="stSidebar"] [data-testid="stTabs"] [data-testid="stFormSubmitButton"] button{
+  justify-content:center;min-height:46px;margin-top:10px;
+  background:linear-gradient(110deg,#ffc233,#f5aa24);color:#123b2d;
+  border:0;font-weight:800;box-shadow:0 7px 18px rgba(255,194,51,.18);
+}
+[data-testid="stSidebar"] [data-testid="stTabs"] [data-testid="stFormSubmitButton"] button:hover{
+  background:linear-gradient(110deg,#ffda70,#ffc233);transform:translateY(-2px);
+}
+[data-testid="stSidebar"] hr{border-color:rgba(255,255,255,.13);margin:22px 0}
+@keyframes brandEnter{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes authEnter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes brandShine{0%,68%,100%{left:-35%}82%{left:125%}}
+@media(prefers-reduced-motion:reduce){
+  .brand,[data-testid="stSidebar"] [data-testid="stTabs"]{animation:none}
+  [data-testid="stSidebar"] button,[data-testid="stImage"] img{transition:none}
+}
+
 </style>""", unsafe_allow_html=True)
 db.init()
 # Lay thuc don tu Supabase
