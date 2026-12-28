@@ -64,6 +64,8 @@ def _hash(password, salt_bytes):
 
 def register(user, password):
     user = (user or "").strip()
+    if "~" in user:
+        return "Tên đăng nhập không được chứa ký tự ~."
     if len(user) < 3 or len(password) < 8:
         return "Tên đăng nhập tối thiểu 3 ký tự, mật khẩu tối thiểu 8 ký tự."
 
@@ -458,3 +460,18 @@ def save_dish(actor, *, name, category, price, kcal, allergens, image, available
         return "Món này đã có."
     client.table("bv_menu_items").insert(
         {**row, "name": name, "slug": slug, "display_order": 100}).execute()
+
+
+def social_login(issuer, subject, label):
+    """Find or create the customer account. Return (username, error)."""
+    user = shop.social_username(issuer, subject, label)
+    table = lambda: _supabase_client().table("bv_app_users")
+    rows = table().select("is_active").eq("username", user).limit(1).execute().data
+    if rows:
+        if rows[0].get("is_active") is False:
+            return None, "Tài khoản đã bị khóa."
+        return user, None
+    salt = os.urandom(16)
+    table().insert({"username": user, "salt": salt.hex(),
+                    "password_hash": _hash(os.urandom(32).hex(), salt)}).execute()
+    return user, None

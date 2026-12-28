@@ -36,3 +36,23 @@ share.streamlit.io → Create app → chọn repo, file `app.py` → Advanced se
 ## Lưu ý
 - SQLite trên Streamlit Cloud có thể mất dữ liệu khi app khởi động lại.
 - QR không tự xác nhận tiền về: Admin kiểm tra app ngân hàng rồi đánh dấu trong trang Quản trị.
+
+
+## Đăng nhập bằng Google / Facebook (tùy chọn)
+Không cấu hình thì nút không hiện. Facebook đi qua Auth0 (bật Facebook trong Social Connections).
+
+    [auth]
+    redirect_uri = "https://<app>.streamlit.app/oauth2callback"
+    cookie_secret = "chuoi-ngau-nhien-dai"
+
+    [auth.google]
+    client_id = "..."
+    client_secret = "..."
+    server_metadata_url = "https://accounts.google.com/.well-known/openid-configuration"
+
+    [auth.auth0]
+    client_id = "..."
+    client_secret = "..."
+    server_metadata_url = "https://<tenant>.auth0.com/.well-known/openid-configuration"
+
+Đặt khối `[auth]` ở CUỐI file secrets, sau các dòng khác.

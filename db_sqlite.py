@@ -97,6 +97,8 @@ def menu():
 
 def register(user, password):
     user = (user or "").strip()
+    if "~" in user:
+        return "Tên đăng nhập không được chứa ký tự ~."
     if len(user) < 3 or len(password or "") < 8:
         return "Tên đăng nhập tối thiểu 3 ký tự, mật khẩu tối thiểu 8 ký tự."
     return _create(user, password, "customer")
@@ -263,3 +265,12 @@ def save_dish(actor, *, name, category, price, kcal, allergens, image, available
             " VALUES(?,?,?,?,?,?,?)", values)
     except sqlite3.IntegrityError:
         return "Món này đã có."
+
+
+def social_login(issuer, subject, label):
+    user = shop.social_username(issuer, subject, label)
+    rows = run("SELECT is_active FROM users WHERE username=?", (user,))[0]
+    if rows:
+        return (user, None) if rows[0]["is_active"] else (None, "Tài khoản đã bị khóa.")
+    _create(user, os.urandom(32).hex(), "customer")
+    return user, None
