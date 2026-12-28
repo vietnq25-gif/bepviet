@@ -7,7 +7,7 @@ import chatbot
 import db
 import shop
 
-if db.secret("DB_BACKEND") == "sqlite":
+if str(db.secret("DB_BACKEND") or "supabase").strip().lower() == "sqlite":
     import db_sqlite as db
 
 OWNER = {
