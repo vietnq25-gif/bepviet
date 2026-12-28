@@ -553,6 +553,89 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover{box-shadow:0 12px 28px rgb
   82%{left:130%}
 }
 
+
+/* Menu cards: warm editorial food-card treatment */
+section.main [data-testid="stVerticalBlockBorderWrapper"]{
+  border:1px solid rgba(21,61,47,.10);
+  border-radius:24px;
+  background:linear-gradient(155deg,#ffffff 0%,#fbfcf8 72%,#f5f8ef 100%);
+  box-shadow:0 7px 22px rgba(20,54,40,.055);
+  overflow:hidden;
+  transition:transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s ease,border-color .28s ease;
+}
+section.main [data-testid="stVerticalBlockBorderWrapper"]:hover{
+  transform:translateY(-6px);
+  border-color:rgba(217,74,50,.25);
+  box-shadow:0 18px 34px rgba(20,54,40,.12);
+}
+section.main [data-testid="stImage"]{
+  overflow:hidden;
+  border-radius:18px;
+  margin-bottom:8px;
+}
+section.main [data-testid="stImage"] img{
+  width:100%;
+  height:215px;
+  object-fit:cover;
+  border-radius:18px;
+  transition:transform .5s cubic-bezier(.2,.8,.2,1),filter .35s ease;
+}
+section.main [data-testid="stVerticalBlockBorderWrapper"]:hover [data-testid="stImage"] img{
+  transform:scale(1.055);
+  filter:saturate(1.13) contrast(1.025);
+}
+section.main .dish-placeholder{
+  height:215px;
+  border-radius:18px;
+  background:
+    radial-gradient(circle at 80% 15%,rgba(255,194,51,.28),transparent 30%),
+    linear-gradient(135deg,#f8edcf,#e6f0df 65%,#dce9d9);
+  transition:transform .35s ease,filter .35s ease;
+}
+section.main [data-testid="stVerticalBlockBorderWrapper"]:hover .dish-placeholder{
+  transform:scale(1.025);
+  filter:saturate(1.12);
+}
+section.main .dish-price{
+  display:inline-flex;
+  align-items:center;
+  padding:5px 12px;
+  border-radius:999px;
+  background:rgba(217,74,50,.085);
+  color:#c83f2b;
+  font-size:1.2rem;
+  letter-spacing:-.025em;
+}
+section.main [data-testid="stVerticalBlockBorderWrapper"] h3{
+  color:#153d2f;
+  line-height:1.25;
+  letter-spacing:-.025em;
+}
+section.main [data-testid="stVerticalBlockBorderWrapper"] button[kind="primary"]{
+  min-height:44px;
+  border:0;
+  border-radius:14px;
+  background:linear-gradient(110deg,#e4432d,#f05a3d);
+  box-shadow:0 7px 16px rgba(228,67,45,.17);
+  font-weight:700;
+  transition:transform .2s ease,box-shadow .2s ease,filter .2s ease;
+}
+section.main [data-testid="stVerticalBlockBorderWrapper"] button[kind="primary"]:hover{
+  transform:translateY(-2px);
+  box-shadow:0 11px 22px rgba(228,67,45,.25);
+  filter:brightness(1.04);
+}
+@media(max-width:768px){
+  section.main [data-testid="stImage"] img,
+  section.main .dish-placeholder{height:185px}
+}
+@media(prefers-reduced-motion:reduce){
+  section.main [data-testid="stVerticalBlockBorderWrapper"],
+  section.main [data-testid="stImage"] img,
+  section.main .dish-placeholder,
+  section.main button{transition:none}
+}
+
 </style>""", unsafe_allow_html=True)
 db.init()
 # Lay thuc don tu Supabase
