@@ -123,7 +123,9 @@ def reply(question, menu, orders=None, points=0, phone=None, api_key=None, model
     if budget:
         ok = [n for n, v in menu.items() if v[1] <= int(budget[1]) * 1000]
         return "Vừa túi tiền: " + (", ".join(ok) or "chưa có món nào")
-    if has("thuc don|menu", q):
+    # Recommendation questions should reach Gemini instead of the static menu listing.
+    is_recommendation = has("goi y|tu van|nen an|mon nao ngon|mon nao dang thu|gioi thieu", q)
+    if has("thuc don|menu", q) and not is_recommendation:
         return "Quán đang bán: " + ", ".join(menu) + "."
     if has("healthy|giam can|it calo", q):
         return "Ít calo nhất: " + ", ".join(sorted(menu, key=lambda n: menu[n][2])[:3])
