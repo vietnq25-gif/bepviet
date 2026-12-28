@@ -178,13 +178,20 @@ def reply(question, menu, orders=None, points=0, phone=None, api_key=None, model
             if answer:
                 return answer[:4000]
         except requests.HTTPError as exc:
-            # Log provider status and a short response body, never the API key.
+            # Show a safe diagnostic to the user; never include request headers or API key.
+            status = exc.response.status_code if exc.response is not None else "không xác định"
             detail = ""
             if exc.response is not None:
-                detail = (exc.response.text or "")[:500]
-            status = exc.response.status_code if exc.response is not None else "unknown"
-            print(f"Gemini API HTTP error: {status}; {detail}")
+                try:
+                    error_data = exc.response.json()
+                    detail = error_data.get("error", {}).get("message", "")
+                except (ValueError, AttributeError):
+                    detail = ""
+            print(f"Gemini API HTTP error: {status}; {detail[:300]}")
+            return (f"Trợ lý AI chưa phản hồi được (HTTP {status}). "
+                    "Bạn kiểm tra quyền sử dụng Gemini API và tên model trong Secrets nhé.")
         except (requests.RequestException, KeyError, IndexError, TypeError, ValueError) as exc:
-            # Keep fallback behavior, but make failures visible in Streamlit logs.
             print(f"Gemini API error: {type(exc).__name__}: {str(exc)[:300]}")
+            return ("Trợ lý AI đang gặp lỗi kết nối hoặc dữ liệu phản hồi. "
+                    "Bạn thử lại sau ít phút; nếu vẫn lỗi, hãy gửi Logs cho quản trị viên.")
     return HELP
