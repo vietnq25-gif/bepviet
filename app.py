@@ -2,6 +2,7 @@ import random, re
 from urllib.parse import quote
 import pandas as pd
 import streamlit as st
+import ai
 import chatbot
 import db
 import shop
@@ -199,19 +200,46 @@ def page_orders():
                         st.rerun()
                     st.error("Quán đã nhận đơn nên không hủy được nữa.")
 
-def reply(q):
+QUICK = ["Đơn của tôi", "Hoàn tiền", "Món dưới 50k", "Gợi ý món cho bữa trưa"]
+AI_LIMIT = 20  # per session, to protect the free quota
+
+def reply(q, history=()):
     user = st.session_state.user
+    store = db.settings()
+    key = db.secret("GEMINI_API_KEY")
+    used = st.session_state.get("ai_used", 0)
+    if key and used < AI_LIMIT and not chatbot.is_order_question(q):
+        st.session_state.ai_used = used + 1
+        # only earlier menu questions and their answers are sent as context
+        answer = ai.ask([*history, ("user", q)], MENU, store, key,
+                        db.secret("GEMINI_MODEL") or "gemini-3.8-flash")
+        if answer:
+            st.session_state.setdefault("ai_turns", []).extend([("user", q), ("assistant", answer)])
+            return answer
     return chatbot.reply(q, MENU, orders=db.orders(user) if user else None,
                          points=db.points(user) if user else 0,
-                         phone=db.settings()["phone"] or db.secret("SHOP_PHONE"))
+                         phone=store["phone"] or db.secret("SHOP_PHONE"))
 
 def page_chat():
     st.header("Trợ lý Bếp Việt")
-    log = st.session_state.setdefault("chat", [("assistant", "Chào bạn, hôm nay muốn ăn gì?")])
-    if q := st.chat_input("Ví dụ: đơn BV12 hoàn tiền thế nào?"):
-        log += [("user", q), ("assistant", reply(q))]
+    greeting = [("assistant", "Chào bạn, hôm nay muốn ăn gì?")]
+    log = st.session_state.setdefault("chat", list(greeting))
+    if db.secret("GEMINI_API_KEY"):
+        st.caption("Câu hỏi về món được gửi tới Google Gemini. Đừng nhập thông tin cá nhân.")
+    picked = None
+    for col, text in zip(st.columns(len(QUICK)), QUICK):
+        if col.button(text, key=f"quick_{text}", use_container_width=True):
+            picked = text
+    typed = st.chat_input("Hỏi về món, đơn hàng, hoàn tiền...")
+    if q := typed or picked:
+        answer = reply(q, st.session_state.get("ai_turns", [])[-6:])
+        log += [("user", q), ("assistant", answer)]
     for role, text in log:
-        st.chat_message(role).text(text)
+        st.chat_message(role, avatar="🍜" if role == "assistant" else "🙂").text(text)
+    if len(log) > 1 and st.button("Xóa hội thoại"):
+        st.session_state.chat = list(greeting)
+        st.session_state.ai_turns = []
+        st.rerun()
 
 def admin_settings(actor):
     with st.expander("Cài đặt quán"):

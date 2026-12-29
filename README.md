@@ -56,3 +56,9 @@ Không cấu hình thì nút không hiện. Facebook đi qua Auth0 (bật Facebo
     server_metadata_url = "https://<tenant>.auth0.com/.well-known/openid-configuration"
 
 Đặt khối `[auth]` ở CUỐI file secrets, sau các dòng khác.
+
+## Chatbot AI (tùy chọn)
+Thêm vào Secrets, phía TRÊN khối `[auth]`. Không có key thì chatbot trả lời theo luật.
+
+    GEMINI_API_KEY = "..."
+    GEMINI_MODEL = "gemini-3.8-flash"   # tùy chọn

@@ -127,3 +127,8 @@ def reply(question, menu, orders=None, points=0, phone=None):
     if has("thanh toan|chuyen khoan|qr|cod|tien mat", q):
         return "Quán nhận VietQR, chuyển khoản, COD và trả tại quầy."
     return HELP
+
+
+def is_order_question(question):
+    """Order, refund and payment-status topics are answered locally."""
+    return order_reply(plain(question), [], 0, "") is not None
