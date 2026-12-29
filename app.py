@@ -237,10 +237,11 @@ def page_chat():
         log += [("user", q), ("assistant", answer)]
     for role, text in log:
         st.chat_message(role, avatar="🍜" if role == "assistant" else "🙂").text(text)
-    if not db.secret("GEMINI_API_KEY"):
-        st.caption("AI chưa bật: app không đọc được GEMINI_API_KEY.")
-    elif st.session_state.get("ai_error"):
-        st.caption(f"AI đang lỗi: {st.session_state.ai_error}")
+    if st.session_state.get("role") == "admin":  # diagnostics are for the owner only
+        if not db.secret("GEMINI_API_KEY"):
+            st.caption("AI chưa bật: app không đọc được GEMINI_API_KEY.")
+        elif st.session_state.get("ai_error"):
+            st.caption(f"AI đang lỗi: {st.session_state.ai_error}")
     if len(log) > 1 and st.button("Xóa hội thoại"):
         st.session_state.chat = list(greeting)
         st.session_state.ai_turns = []
