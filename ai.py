@@ -42,7 +42,7 @@ def ask(history, menu, store, key, model):
                 for role, text in history]
     try:
         response = requests.post(
-            URL.format(model), headers={"x-goog-api-key": key}, timeout=20,
+            URL.format(model), headers={"x-goog-api-key": key}, timeout=45,
             json={"system_instruction": {"parts": [{"text": context(menu, store)}]},
                   "contents": contents})
         response.raise_for_status()

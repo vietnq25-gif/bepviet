@@ -212,7 +212,7 @@ def reply(q, history=()):
         st.session_state.ai_used = used + 1
         # only earlier menu questions and their answers are sent as context
         answer, st.session_state.ai_error = ai.ask([*history, ("user", q)], MENU, store, key,
-                        db.secret("GEMINI_MODEL") or "gemini-3.8-flash")
+                        db.secret("GEMINI_MODEL") or "gemini-3.5-flash-lite")
         if answer:
             st.session_state.setdefault("ai_turns", []).extend([("user", q), ("assistant", answer)])
             return answer
@@ -232,7 +232,8 @@ def page_chat():
             picked = text
     typed = st.chat_input("Hỏi về món, đơn hàng, hoàn tiền...")
     if q := typed or picked:
-        answer = reply(q, st.session_state.get("ai_turns", [])[-6:])
+        with st.spinner("Đang trả lời..."):
+            answer = reply(q, st.session_state.get("ai_turns", [])[-6:])
         log += [("user", q), ("assistant", answer)]
     for role, text in log:
         st.chat_message(role, avatar="🍜" if role == "assistant" else "🙂").text(text)

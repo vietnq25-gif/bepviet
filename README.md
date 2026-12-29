@@ -61,4 +61,4 @@ Không cấu hình thì nút không hiện. Facebook đi qua Auth0 (bật Facebo
 Thêm vào Secrets, phía TRÊN khối `[auth]`. Không có key thì chatbot trả lời theo luật.
 
     GEMINI_API_KEY = "..."
-    GEMINI_MODEL = "gemini-3.8-flash"   # tùy chọn
+    GEMINI_MODEL = "gemini-3.5-flash-lite"   # tùy chọn
