@@ -1,11 +1,11 @@
 import random, re
 from urllib.parse import quote
 import pandas as pd
-import requests
 import streamlit as st
 import chatbot
 import db
 import shop
+import stats
 
 if db.secret("DB_BACKEND") == "sqlite":
     import db_sqlite as db
@@ -19,21 +19,8 @@ OWNER = {
 IMG = "https://images.unsplash.com/photo-{}?w=600&h=450&fit=crop&q=80"
  # Thuc don se duoc tai tu Supabase
 MENU = {}
-BANKS = ["Vietcombank", "VietinBank", "BIDV", "Agribank", "Techcombank", "MB Bank", "ACB", "VPBank",
-         "TPBank", "Sacombank", "HDBank", "VIB", "SHB", "SeABank", "OCB", "MSB", "Eximbank",
-         "LPBank", "Nam A Bank", "ABBANK", "PVcomBank", "BaoVietBank", "VietABank", "Bac A Bank",
-         "KienlongBank", "NCB", "PGBank", "Saigonbank", "VietBank", "BVBank", "SCB", "DongA Bank",
-         "Shinhan", "Woori", "UOB", "HSBC", "Standard Chartered", "CIMB", "Public Bank", "Hong Leong"]
 STATUS = ["Chờ xác nhận", "Đang chuẩn bị", "Đang giao", "Hoàn thành", "Đã hủy"]
 money = lambda x: f"{x:,}đ".replace(",", ".")
-
-@st.cache_data(ttl=86400)
-def bank_list():
-    try:
-        data = requests.get("https://api.vietqr.io/v2/banks", timeout=5).json()["data"]
-        return sorted(b["shortName"] for b in data)
-    except Exception:
-        return BANKS
 
 def qr_url(amount, info):
     return (f"https://img.vietqr.io/image/{OWNER['bank']}-{OWNER['acc']}-compact2.png"
@@ -177,26 +164,17 @@ def page_cart():
     phone = st.text_input("Số điện thoại")
     address = st.text_input("Địa chỉ giao hàng" if delivery else "Số bàn hoặc giờ đến lấy")
     note = st.text_input("Ghi chú")
-    bank = holder = account = ""
-    if transfer:
-        st.markdown("**Tài khoản của bạn** (dùng khi cần hoàn tiền)")
-        bank = st.selectbox("Ngân hàng", bank_list(), index=None, placeholder="Chọn ngân hàng")
-        holder = st.text_input("Tên chủ tài khoản").upper().strip()
-        account = st.text_input("Số tài khoản").strip()
     if st.button("Đặt hàng", type="primary", disabled=bool(blocked)):
         if transfer and not all(OWNER.get(k) for k in ("bank", "display", "name", "acc")):
             st.error("Cửa hàng chưa cấu hình thông tin nhận chuyển khoản. Vui lòng chọn COD hoặc liên hệ cửa hàng.")
         elif not re.fullmatch(r"0\d{9}", phone) or not address.strip():
             st.error("Nhập số điện thoại 10 số và địa chỉ.")
-        elif transfer and not (bank and holder and re.fullmatch(r"\d{6,19}", account)):
-            st.error("Chọn ngân hàng, nhập tên và số tài khoản (6–19 chữ số).")
         elif shop.delivery_charge(subtotal, delivery, db.settings()) != (fee, None):
             st.error("Quy định của quán vừa thay đổi, vui lòng tải lại trang.")
         else:
             oid = db.add_order(username=st.session_state.user, total=total, method=method,
                                items=", ".join(f"{n} x{q}" for n, q in cart.items()),
-                               phone=phone, address=address, note=note,
-                               bank=bank, holder=holder, account=account)
+                               phone=phone, address=address, note=note)
             st.session_state.last = (oid, total, transfer)
             cart.clear()
             st.rerun()
@@ -273,6 +251,26 @@ def admin_menu_editor(actor):
                 else:
                     st.toast(f"Đã lưu {name}")
                     st.rerun()
+
+def admin_dashboard(rows):
+    data = stats.summarize(rows)
+    st.subheader("Dashboard")
+    a, b, c, d = st.columns(4)
+    a.metric("Doanh thu đã thu", money(data["revenue"]))
+    b.metric("Số đơn", data["orders"])
+    c.metric("Trung bình / đơn đã thu", money(data["average"]))
+    d.metric("Tỷ lệ hủy", f"{data['cancel_rate']:.0%}")
+    left, right = st.columns(2)
+    left.caption("Doanh thu đã thu theo ngày đặt (đ)")
+    if len(data["daily"]):
+        left.bar_chart(data["daily"])
+    else:
+        left.info("Chưa có đơn đã thanh toán.")
+    right.caption("Top 5 món bán chạy (số phần, không tính đơn hủy)")
+    if len(data["top"]):
+        right.bar_chart(data["top"], horizontal=True)
+    else:
+        right.info("Chưa có dữ liệu.")
 
 def page_admin():
     st.header("Quản trị")
@@ -382,8 +380,7 @@ def page_admin():
     k3.metric("Đang xử lý", preparing_count + delivery_count)
     k4.metric("Hoàn thành", completed_count)
     if role == "admin":
-        revenue = int(active_orders.loc[active_orders["paid"] == 1, "total"].sum())
-        st.metric("Doanh thu đã thu", money(revenue), help="Chỉ tính đơn đã thanh toán và chưa bị hủy.")
+        admin_dashboard(rows)
 
     st.markdown("#### Danh sách đơn hàng")
     with st.container(border=True):
