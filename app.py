@@ -211,7 +211,7 @@ def reply(q, history=()):
     if key and used < AI_LIMIT and not chatbot.is_order_question(q):
         st.session_state.ai_used = used + 1
         # only earlier menu questions and their answers are sent as context
-        answer = ai.ask([*history, ("user", q)], MENU, store, key,
+        answer, st.session_state.ai_error = ai.ask([*history, ("user", q)], MENU, store, key,
                         db.secret("GEMINI_MODEL") or "gemini-3.8-flash")
         if answer:
             st.session_state.setdefault("ai_turns", []).extend([("user", q), ("assistant", answer)])
@@ -236,6 +236,10 @@ def page_chat():
         log += [("user", q), ("assistant", answer)]
     for role, text in log:
         st.chat_message(role, avatar="🍜" if role == "assistant" else "🙂").text(text)
+    if not db.secret("GEMINI_API_KEY"):
+        st.caption("AI chưa bật: app không đọc được GEMINI_API_KEY.")
+    elif st.session_state.get("ai_error"):
+        st.caption(f"AI đang lỗi: {st.session_state.ai_error}")
     if len(log) > 1 and st.button("Xóa hội thoại"):
         st.session_state.chat = list(greeting)
         st.session_state.ai_turns = []
