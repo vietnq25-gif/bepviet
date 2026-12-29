@@ -10,6 +10,18 @@ Không hứa hoàn tiền, hủy hay sửa đơn. Nếu không biết thì nói 
 Dị ứng: chỉ nêu theo dữ liệu và khuyên khách hỏi lại quán để chắc chắn."""
 
 
+def reason(error):
+    """Short, secret-free explanation of a failed request."""
+    response = getattr(error, "response", None)
+    if response is None:
+        return type(error).__name__
+    try:
+        detail = response.json()["error"]["message"]
+    except (KeyError, TypeError, ValueError):
+        detail = ""
+    return f"HTTP {response.status_code} {detail[:200]}"
+
+
 def context(menu, store):
     dishes = "\n".join(
         f"- {name} ({cat}): {price}đ, {kcal} kcal, dị ứng khai báo: {allergy or 'không có'}"
@@ -20,7 +32,10 @@ def context(menu, store):
 
 
 def ask(history, menu, store, key, model):
-    """history: [(role, text)], last item is the question. Return None on any failure."""
+    """history: [(role, text)], last item is the question.
+
+    Return (answer, None), or (None, reason) on any failure.
+    """
     contents = [{"role": "user" if role == "user" else "model",
                  # hide phone or account numbers before text leaves the app
                  "parts": [{"text": re.sub(r"\d{8,}", "[số đã ẩn]", text[:500])}]}
@@ -32,6 +47,7 @@ def ask(history, menu, store, key, model):
                   "contents": contents})
         response.raise_for_status()
         parts = response.json()["candidates"][0]["content"]["parts"]
-        return "".join(p.get("text", "") for p in parts if not p.get("thought")).strip() or None
-    except (requests.RequestException, KeyError, IndexError, ValueError):
-        return None
+        answer = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
+        return (answer, None) if answer else (None, "Gemini trả về câu rỗng")
+    except (requests.RequestException, KeyError, IndexError, ValueError) as error:
+        return None, reason(error)
