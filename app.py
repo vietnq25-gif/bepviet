@@ -1,5 +1,7 @@
 import random, re
+from base64 import b64encode
 from html import escape
+from pathlib import Path
 from urllib.parse import quote
 import pandas as pd
 import streamlit as st
@@ -546,25 +548,12 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover{box-shadow:0 12px 28px rgb
 [data-testid="stSidebar"] :is(h2,p,label){color:#f4fbf1}
 [data-testid="stSidebar"] hr{border:0;height:1px;margin:14px 0;background:linear-gradient(90deg,transparent,rgba(255,194,51,.45),transparent)}
 .brand{
-  display:flex;align-items:center;gap:14px;padding:16px;border-radius:22px;
-  background:linear-gradient(135deg,rgba(255,255,255,.11),rgba(255,255,255,.03));
-  border:1px solid rgba(255,255,255,.13);box-shadow:0 14px 30px rgba(0,0,0,.22);
+  overflow:hidden;border-radius:22px;background:rgba(255,255,255,.07);text-align:center;
+  border:1px solid rgba(255,194,51,.35);box-shadow:0 14px 30px rgba(0,0,0,.25);
   animation:slideIn .6s cubic-bezier(.2,.8,.2,1) backwards;
 }
-.logo{
-  position:relative;flex:none;width:58px;height:58px;border-radius:19px;display:grid;place-items:center;
-  font-size:1.9rem;background:linear-gradient(135deg,#ffe08a,#ffb21f);
-  box-shadow:0 8px 20px rgba(255,194,51,.35);
-}
-.logo i{
-  position:absolute;top:-10px;left:22px;width:4px;height:13px;border-radius:9px;
-  background:rgba(255,255,255,.7);filter:blur(2px);animation:steam 2.4s ease-in-out infinite;
-}
-.logo i:nth-child(2){left:32px;animation-delay:.8s}
-.logo i:nth-child(3){left:13px;animation-delay:1.6s}
-[data-testid="stSidebar"] .brand b{
-  display:block;white-space:nowrap;font:800 1.65rem/1.15 'Bricolage Grotesque',sans-serif;color:#ffc233;
-}
+.brand img{display:block;width:100%;aspect-ratio:36/22}
+.brand>div{padding:8px 10px 12px}
 [data-testid="stSidebar"] .brand small{color:#cfe3d6;font-size:.82rem}
 .status{
   display:flex;align-items:center;justify-content:center;gap:9px;margin-top:10px;padding:7px;
@@ -628,7 +617,6 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover{box-shadow:0 12px 28px rgb
 [data-testid="stSidebar"] [data-testid="stBaseButton-secondaryFormSubmit"] p{color:#0c3326;font-weight:800}
 .side-foot{text-align:center;font-size:.75rem;color:#8fb3a0;margin-top:14px;line-height:1.7}
 @keyframes slideIn{from{opacity:0;translate:-16px 0}}
-@keyframes steam{0%{opacity:0;transform:translateY(6px)}45%{opacity:1}100%{opacity:0;transform:translateY(-10px) scaleX(1.8)}}
 @keyframes ping{0%{box-shadow:0 0 0 0 rgba(74,222,128,.7)}100%{box-shadow:0 0 0 9px rgba(74,222,128,0)}}
 
 
@@ -818,8 +806,9 @@ with st.sidebar:
     store = db.settings()
     state, text = ("", "Đang mở cửa") if store["is_open"] else (" closed", "Tạm đóng cửa")
     st.markdown(
-        "<div class='brand'><div class='logo'>🍜<i></i><i></i><i></i></div>"
-        "<div><b>Bếp Việt</b><small>Nóng hổi, giao tận tay</small></div></div>"
+        "<div class='brand'><img src='data:image/svg+xml;base64,"
+        f"{b64encode(Path(__file__).with_name('shop.svg').read_bytes()).decode()}' alt='Quán Bếp Việt'>"
+        "<div><small>Nóng hổi, giao tận tay</small></div></div>"
         f"<div class='status{state}'><i></i>{text}</div>"
         "<div class='side-label'>KHÁM PHÁ</div>", unsafe_allow_html=True)
     count = sum(st.session_state.cart.values())
