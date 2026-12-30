@@ -1,4 +1,5 @@
 import random, re
+from html import escape
 from urllib.parse import quote
 import pandas as pd
 import streamlit as st
@@ -533,147 +534,102 @@ h1,h2,h3{font-family:'Bricolage Grotesque',sans-serif!important}
 [data-testid="stImage"] img:hover{transform:scale(1.015);filter:saturate(1.06)}
 div[data-testid="stVerticalBlockBorderWrapper"]{border-radius:22px;transition:box-shadow .2s ease}
 div[data-testid="stVerticalBlockBorderWrapper"]:hover{box-shadow:0 12px 28px rgba(15,61,46,.09)}
-[data-testid="stSidebar"]{background:#0f3d2e}
-[data-testid="stSidebar"] :is(h2,p,label){color:#f4fbf1}
-[data-testid="stSidebar"] input{color:#14281f}
-.brand{padding:18px;border-radius:20px 20px 60px 20px;background:#ffc233;margin-bottom:12px}
-[data-testid="stSidebar"] .brand :is(b,p){color:#0f3d2e;margin:0}
-.brand b{font:800 2rem 'Bricolage Grotesque',sans-serif}
-[data-testid="stSidebar"] button{border-radius:999px;border:1px solid #ffffff33;background:transparent;justify-content:flex-start;padding-left:18px}
-[data-testid="stSidebar"] button:hover{background:#ffffff1f;border-color:#ffc233}
-[data-testid="stSidebar"] button[kind="primary"]{background:#e4432d;border-color:#e4432d}
-[data-testid="stSidebar"] [data-testid="stTextInput"] button{border:0;padding:0 8px}
-[data-testid="stSidebar"] [data-testid="stTextInput"] button *{color:#14281f}
-
-/* Sidebar premium motion refresh */
+/* Sidebar */
 [data-testid="stSidebar"]{
   background:
-    radial-gradient(circle at 12% 5%, rgba(255,194,51,.13), transparent 27%),
-    radial-gradient(circle at 100% 72%, rgba(228,67,45,.12), transparent 25%),
-    linear-gradient(160deg,#0b3025 0%,#104633 55%,#0b3025 100%);
-  border-right:1px solid rgba(255,255,255,.08);
+    radial-gradient(circle at 0 0,rgba(255,194,51,.20),transparent 32%),
+    radial-gradient(circle at 100% 70%,rgba(228,67,45,.18),transparent 35%),
+    linear-gradient(170deg,#0c3326,#0a281e 60%,#071d16);
+  border-right:1px solid rgba(255,194,51,.16);
 }
-[data-testid="stSidebar"] [data-testid="stSidebarContent"]{padding:1.15rem .9rem 1.5rem}
+[data-testid="stSidebar"] [data-testid="stSidebarContent"]{padding:0 .4rem 1rem}
+[data-testid="stSidebar"] :is(h2,p,label){color:#f4fbf1}
+[data-testid="stSidebar"] hr{border:0;height:1px;margin:14px 0;background:linear-gradient(90deg,transparent,rgba(255,194,51,.45),transparent)}
 .brand{
-  position:relative;overflow:hidden;
-  padding:24px 20px 22px;border-radius:24px 24px 66px 24px;
-  background:linear-gradient(135deg,#ffd45b 0%,#ffc233 58%,#f4a928 100%);
-  margin:4px 0 22px;
-  box-shadow:0 14px 30px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.45);
-  animation:brandEnter .75s cubic-bezier(.2,.8,.2,1) both;
+  display:flex;align-items:center;gap:14px;padding:16px;border-radius:22px;
+  background:linear-gradient(135deg,rgba(255,255,255,.11),rgba(255,255,255,.03));
+  border:1px solid rgba(255,255,255,.13);box-shadow:0 14px 30px rgba(0,0,0,.22);
+  animation:slideIn .6s cubic-bezier(.2,.8,.2,1) backwards;
 }
-.brand:before{
-  content:"";position:absolute;width:145px;height:145px;right:-48px;top:-72px;
-  border:1px solid rgba(15,61,46,.13);border-radius:50%;
-  box-shadow:0 0 0 14px rgba(15,61,46,.045),0 0 0 29px rgba(15,61,46,.035);
+.logo{
+  position:relative;flex:none;width:58px;height:58px;border-radius:19px;display:grid;place-items:center;
+  font-size:1.9rem;background:linear-gradient(135deg,#ffe08a,#ffb21f);
+  box-shadow:0 8px 20px rgba(255,194,51,.35);
 }
-.brand:after{
-  content:"";position:absolute;top:-60%;left:-35%;width:25%;height:220%;
-  background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);
-  transform:rotate(24deg);animation:brandShine 6s ease-in-out infinite;
+.logo i{
+  position:absolute;top:-10px;left:22px;width:4px;height:13px;border-radius:9px;
+  background:rgba(255,255,255,.7);filter:blur(2px);animation:steam 2.4s ease-in-out infinite;
 }
+.logo i:nth-child(2){left:32px;animation-delay:.8s}
+.logo i:nth-child(3){left:13px;animation-delay:1.6s}
 [data-testid="stSidebar"] .brand b{
-  display:block;position:relative;z-index:1;
-  font:800 clamp(2rem,4vw,2.45rem) 'Bricolage Grotesque',sans-serif;
-  letter-spacing:-.045em;color:#103b2d;margin:0 0 3px;
+  display:block;white-space:nowrap;font:800 1.65rem/1.15 'Bricolage Grotesque',sans-serif;color:#ffc233;
 }
-[data-testid="stSidebar"] .brand p{
-  position:relative;z-index:1;color:#174735;margin:0;
-  font-size:1.02rem;font-weight:600;letter-spacing:-.02em;
+[data-testid="stSidebar"] .brand small{color:#cfe3d6;font-size:.82rem}
+.status{
+  display:flex;align-items:center;justify-content:center;gap:9px;margin-top:10px;padding:7px;
+  border-radius:999px;font-size:.8rem;font-weight:600;color:#c9f7d6;
+  background:rgba(74,222,128,.11);border:1px solid rgba(74,222,128,.25);
 }
-[data-testid="stSidebar"] button{
-  min-height:54px;border-radius:17px;border:1px solid rgba(255,255,255,.16);
-  background:rgba(255,255,255,.045);justify-content:flex-start;
-  padding:0 18px;margin:7px 0;
-  box-shadow:0 4px 12px rgba(0,0,0,.06);
-  transition:transform .22s ease,background .22s ease,border-color .22s ease,box-shadow .22s ease;
+.status i{width:8px;height:8px;border-radius:50%;background:#4ade80;animation:ping 1.8s infinite}
+.status.closed{color:#ffd0c8;background:rgba(228,67,45,.14);border-color:rgba(228,67,45,.35)}
+.status.closed i{background:#ff6b57;animation:none}
+.side-label{margin:8px 0 0 6px;font-size:.68rem;font-weight:700;letter-spacing:.2em;color:#8fb3a0}
+
+[class*="st-key-nav"] button{
+  justify-content:flex-start;min-height:52px;padding:6px 14px 6px 8px;border-radius:16px;
+  border:1px solid transparent;background:transparent;transition:translate .2s,background .2s,border-color .2s;
 }
-[data-testid="stSidebar"] button:hover{
-  transform:translateX(5px);background:rgba(255,255,255,.12);
-  border-color:#ffc233;box-shadow:0 8px 20px rgba(0,0,0,.14);
+[class*="st-key-nav"] button div,[class*="st-key-nav"] button span{justify-content:flex-start}
+[class*="st-key-nav"] button>div{flex:1}
+[class*="st-key-nav"] button [data-testid="stIconMaterial"]{
+  display:grid;place-items:center;flex:none;min-width:38px;width:38px;height:38px;border-radius:12px;margin-right:8px;
+  font-size:1.25rem;color:#ffc233;background:rgba(255,194,51,.13);transition:rotate .25s,scale .25s;
 }
-[data-testid="stSidebar"] button[kind="primary"]{
-  color:#fff;background:linear-gradient(110deg,#e4432d,#f05a3d);
-  border-color:transparent;box-shadow:0 8px 20px rgba(228,67,45,.25);
+[class*="st-key-nav"] button span[data-testid="stIconMaterial"]{display:flex;align-items:center;justify-content:center}
+[class*="st-key-nav"] button span:has(>[data-testid="stIconMaterial"]){flex:none;width:48px}
+[class*="st-key-nav"] button p{font-weight:600;font-size:.98rem}
+[class*="st-key-nav"] button:after{content:"›";font-size:1.4rem;color:#ffc233;opacity:0;translate:-8px 0;transition:.2s}
+[class*="st-key-nav"] button:hover{translate:4px 0;background:rgba(255,255,255,.08);border-color:rgba(255,194,51,.35)}
+[class*="st-key-nav"] button:hover:after{opacity:1;translate:0 0}
+[class*="st-key-nav"] button:hover [data-testid="stIconMaterial"]{rotate:-10deg;scale:1.12}
+[class*="st-key-nav"] button[kind="primary"]{
+  background:linear-gradient(110deg,#e4432d,#ff7a3d);box-shadow:0 10px 24px rgba(228,67,45,.35);
 }
-[data-testid="stSidebar"] button[kind="primary"]:hover{
-  background:linear-gradient(110deg,#f05237,#e4432d);
-  box-shadow:0 11px 24px rgba(228,67,45,.32);
+[class*="st-key-nav"] button[kind="primary"] [data-testid="stIconMaterial"]{color:#fff;background:rgba(255,255,255,.2)}
+[class*="st-key-nav"] button[kind="primary"]:after{color:#fff;opacity:1;translate:0 0}
+
+.user-card{
+  margin-bottom:10px;
+  display:flex;align-items:center;gap:12px;padding:13px;border-radius:18px;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);
+}
+.user-card b{
+  flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;
+  background:linear-gradient(135deg,#ffc233,#ff7a3d);color:#0c3326;font-size:1.2rem;
+}
+.user-card div{min-width:0;color:#fff;font-weight:700;overflow-wrap:anywhere}
+.user-card small{display:block;color:#ffd978;font-weight:500}
+[data-testid="stSidebar"] [data-testid="stBaseButton-secondary"]:not([class*="st-key-nav"] button){
+  border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);color:#fff;
 }
 [data-testid="stSidebar"] [data-testid="stTabs"]{
-  margin-top:22px;padding:13px 13px 8px;border-radius:22px;
-  background:rgba(255,255,255,.065);border:1px solid rgba(255,255,255,.1);
-  box-shadow:0 12px 28px rgba(0,0,0,.1);
-  animation:authEnter .7s .18s ease both;
+  padding:12px 14px 20px;border-radius:20px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.11);
 }
-[data-testid="stSidebar"] [data-testid="stTabs"] button{
-  min-height:42px;margin:0 4px;border:0;border-radius:12px;
-  background:transparent;box-shadow:none;justify-content:center;padding:0 8px;
+[data-testid="stSidebar"] input{color:#14281f;background:#fff}
+[data-testid="stSidebar"] [data-testid="stTextInput"] button *{color:#315b43}
+[data-testid="stSidebar"] [data-testid="stTextInput"] div:has(>button){background:#fff}
+[data-testid="stSidebar"] [data-testid="stTextInput"] button{background:#fff;color:#315b43;align-self:stretch}
+[data-testid="stSidebar"] [data-testid="stTextInput"] [data-baseweb]{background:#fff}
+[data-testid="stSidebar"] [data-testid="stBaseButton-secondaryFormSubmit"]{
+  min-height:46px;margin-top:6px;border:0;border-radius:13px;
+  background:linear-gradient(110deg,#ffc233,#ff9f2e);box-shadow:0 8px 18px rgba(255,194,51,.22);
 }
-[data-testid="stSidebar"] [data-testid="stTabs"] button:hover{transform:translateY(-2px)}
-[data-testid="stSidebar"] [data-testid="stTextInput"] input{
-  min-height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.22);
-  background:#fff;color:#173b2e;transition:border-color .2s,box-shadow .2s;
-}
-[data-testid="stSidebar"] [data-testid="stTextInput"] input:focus{
-  border-color:#ffc233;box-shadow:0 0 0 3px rgba(255,194,51,.18);
-}
-[data-testid="stSidebar"] [data-testid="stTextInput"] label{
-  font-weight:600;color:#f4fbf1;
-}
-[data-testid="stSidebar"] [data-testid="stTabs"] [data-testid="stFormSubmitButton"] button{
-  justify-content:center;min-height:46px;margin-top:10px;
-  background:linear-gradient(110deg,#ffc233,#f5aa24);color:#123b2d;
-  border:0;font-weight:800;box-shadow:0 7px 18px rgba(255,194,51,.18);
-}
-[data-testid="stSidebar"] [data-testid="stTabs"] [data-testid="stFormSubmitButton"] button:hover{
-  background:linear-gradient(110deg,#ffda70,#ffc233);transform:translateY(-2px);
-}
-[data-testid="stSidebar"] hr{border-color:rgba(255,255,255,.13);margin:22px 0}
-@keyframes brandEnter{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
-@keyframes authEnter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
-@keyframes brandShine{0%,68%,100%{left:-35%}82%{left:125%}}
-@media(prefers-reduced-motion:reduce){
-  .brand,[data-testid="stSidebar"] [data-testid="stTabs"]{animation:none}
-  [data-testid="stSidebar"] button,[data-testid="stImage"] img{transition:none}
-}
-
-
-/* More visible but gentle motion for the navigation panel */
-[data-testid="stSidebar"]{
-  background-size:180% 180%;
-  animation:sidebarGlow 14s ease-in-out infinite alternate;
-}
-[data-testid="stSidebar"] .brand{
-  animation:brandFloat 5s ease-in-out infinite,brandEnter .75s cubic-bezier(.2,.8,.2,1) both;
-}
-[data-testid="stSidebar"] button[kind="primary"]{
-  position:relative;overflow:hidden;
-}
-[data-testid="stSidebar"] button[kind="primary"]:after{
-  content:"";position:absolute;top:-80%;left:-55%;width:34%;height:260%;
-  background:linear-gradient(90deg,transparent,rgba(255,255,255,.23),transparent);
-  transform:rotate(22deg);animation:navShine 5s ease-in-out infinite;
-  pointer-events:none;
-}
-[data-testid="stSidebar"] button:not([kind="primary"]):hover{
-  transform:translateX(7px) scale(1.015);
-}
-[data-testid="stSidebar"] [data-testid="stTabs"]{
-  box-shadow:0 12px 28px rgba(0,0,0,.1),0 0 0 1px rgba(255,194,51,.04);
-}
-@keyframes sidebarGlow{
-  0%{background-position:0% 0%}
-  100%{background-position:100% 100%}
-}
-@keyframes brandFloat{
-  0%,100%{translate:0 0}
-  50%{translate:0 -3px}
-}
-@keyframes navShine{
-  0%,65%,100%{left:-55%}
-  82%{left:130%}
-}
+[data-testid="stSidebar"] [data-testid="stBaseButton-secondaryFormSubmit"] p{color:#0c3326;font-weight:800}
+.side-foot{text-align:center;font-size:.75rem;color:#8fb3a0;margin-top:14px;line-height:1.7}
+@keyframes slideIn{from{opacity:0;translate:-16px 0}}
+@keyframes steam{0%{opacity:0;transform:translateY(6px)}45%{opacity:1}100%{opacity:0;transform:translateY(-10px) scaleX(1.8)}}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(74,222,128,.7)}100%{box-shadow:0 0 0 9px rgba(74,222,128,0)}}
 
 
 /* Dish cards */
@@ -774,8 +730,6 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover{box-shadow:0 12px 28px rgb
   30%{opacity:0;transform:scale(1.14)}
   100%{opacity:0;transform:scale(1.14)}
 }
-[class*="st-key-nav"] [data-testid="stIconMaterial"]{color:#ffc233}
-[data-testid="stSidebar"] button[kind="primary"] [data-testid="stIconMaterial"]{color:#fff}
 [data-testid="stApp"]{
   background:
     radial-gradient(circle at 85% 8%,rgba(255,194,51,.14),transparent 30%),
@@ -861,8 +815,13 @@ if providers and not st.session_state.user and st.user.get("is_logged_in"):
         st.session_state.role = db.user_role(name)
 
 with st.sidebar:
-    st.markdown("<div class='brand'><b>Bếp Việt 🍜</b><p>Nóng hổi, giao tận tay</p></div>",
-                unsafe_allow_html=True)
+    store = db.settings()
+    state, text = ("", "Đang mở cửa") if store["is_open"] else (" closed", "Tạm đóng cửa")
+    st.markdown(
+        "<div class='brand'><div class='logo'>🍜<i></i><i></i><i></i></div>"
+        "<div><b>Bếp Việt</b><small>Nóng hổi, giao tận tay</small></div></div>"
+        f"<div class='status{state}'><i></i>{text}</div>"
+        "<div class='side-label'>KHÁM PHÁ</div>", unsafe_allow_html=True)
     count = sum(st.session_state.cart.values())
     for name, (_, icon) in PAGES.items():
         if name == "Quản trị" and st.session_state.role not in {"admin", "staff"}:
@@ -873,7 +832,11 @@ with st.sidebar:
                   use_container_width=True)
     st.divider()
     if st.session_state.user:
-        st.markdown(f"**Xin chào, {st.session_state.user.split('~')[0]}** 👋")
+        shown = st.session_state.user.split("~")[0]
+        st.markdown(
+            f"<div class='user-card'><b>{escape(shown[:1].upper())}</b><div>{escape(shown)}"
+            f"<small>⭐ {db.points(st.session_state.user)} điểm thành viên</small></div></div>",
+            unsafe_allow_html=True)
         if st.button("Đăng xuất", icon=":material/logout:", use_container_width=True):
             st.session_state.clear()
             if providers and st.user.get("is_logged_in"):
@@ -892,4 +855,7 @@ with st.sidebar:
             for provider, label in providers:
                 st.button(f"Đăng nhập bằng {label}", key=f"oauth_{provider}",
                           on_click=st.login, args=(provider,), use_container_width=True)
+    phone = f"<br>📞 {escape(store['phone'])}" if store.get("phone") else ""
+    st.markdown(f"<div class='side-foot'>🛵 Giao tận nơi · 📱 VietQR{phone}</div>", unsafe_allow_html=True)
+
 PAGES[st.session_state.page][0]()
