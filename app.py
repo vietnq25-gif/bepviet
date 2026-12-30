@@ -42,7 +42,7 @@ def add(name):
 
 def card(name, col, key):
     cat, price, kcal, allergy, img = MENU[name]
-    with col.container(border=True):
+    with col.container(border=True, key=f"dish_{key}_{name}"):
         if img:
             st.image(img, use_container_width=True)
         else:
@@ -66,7 +66,9 @@ def grid(names, key):
 
 def page_menu():
     st.markdown(
-        "<section class='hero'><div class='hero-copy'>"
+        "<section class='hero'>"
+        "<div class='hero-food' aria-hidden='true'><i>🍜</i><i>🥗</i><i>🧋</i><i>🍚</i></div>"
+        "<div class='hero-copy'>"
         "<span class='hero-kicker'>BẾP VIỆT · MÓN NGON MỖI NGÀY</span>"
         "<h1>Đói bụng rồi?<br><em>Để Bếp Việt lo.</em></h1>"
         "<p>Món ngon nóng hổi, chọn món yêu thích và đặt hàng chỉ trong vài bước.</p>"
@@ -74,10 +76,11 @@ def page_menu():
         "</div></section>",
         unsafe_allow_html=True
     )
-    stat1, stat2, stat3 = st.columns(3)
-    stat1.markdown("**🥬 Tươi ngon mỗi ngày**")
-    stat2.markdown("**🍲 Đặt món thật dễ dàng**")
-    stat3.markdown("**💚 Bếp Việt phục vụ bạn**")
+    ticker = "".join(f"<span>{t}</span>" for t in (
+        "🥬 Tươi ngon mỗi ngày", "🍲 Đặt món thật dễ dàng", "💚 Bếp Việt phục vụ bạn",
+        "🛵 Giao tận tay", "📱 Thanh toán VietQR", "🎁 Tích điểm thưởng"))
+    st.markdown(f"<div class='ticker'><div>{ticker}</div><div aria-hidden='true'>{ticker}</div></div>",
+                unsafe_allow_html=True)
 
     with st.expander("🎲 Chưa biết ăn gì? Để Bếp Việt chọn giúp", expanded=False):
         budget = st.slider("Ngân sách của bạn", 60000, 300000, 100000, 10000, format="%dđ")
@@ -515,7 +518,7 @@ h1,h2,h3{font-family:'Bricolage Grotesque',sans-serif!important}
 .hero p{color:#f5f8f4;font-size:1.08rem;line-height:1.7;max-width:560px}
 .hero-note{color:#f8d36e;font-size:.88rem;font-weight:600;margin-top:24px}
 .section-heading{margin:30px 0 16px}
-.section-heading span{font-size:.72rem;font-weight:700;letter-spacing:.18em;color:#d84b32}
+.section-heading>span{font-size:.72rem;font-weight:700;letter-spacing:.18em;color:#d84b32}
 .section-heading h2{font-size:2rem;margin:.25rem 0;color:#153d2f}
 .section-heading p{color:#65756d;margin:0}
 .dish-price{font-size:1.25rem;font-weight:800;color:#d94a32;margin:.2rem 0 .6rem}
@@ -669,87 +672,43 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover{box-shadow:0 12px 28px rgb
 }
 
 
-/* Menu cards: warm editorial food-card treatment */
-section.main [data-testid="stVerticalBlockBorderWrapper"]{
-  border:1px solid rgba(21,61,47,.10);
-  border-radius:24px;
-  background:linear-gradient(155deg,#ffffff 0%,#fbfcf8 72%,#f5f8ef 100%);
-  box-shadow:0 7px 22px rgba(20,54,40,.055);
-  overflow:hidden;
-  transition:transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s ease,border-color .28s ease;
+/* Dish cards */
+[class*="st-key-dish_"]{
+  border:1px solid rgba(21,61,47,.10)!important;border-radius:24px!important;
+  background:linear-gradient(155deg,#fff 0%,#fbfcf8 70%,#f3f8ec 100%);
+  box-shadow:0 8px 24px rgba(20,54,40,.07);
+  animation:riseIn .65s cubic-bezier(.2,.8,.2,1) backwards;
+  transition:translate .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s,border-color .3s;
 }
-section.main [data-testid="stVerticalBlockBorderWrapper"]:hover{
-  transform:translateY(-6px);
-  border-color:rgba(217,74,50,.25);
-  box-shadow:0 18px 34px rgba(20,54,40,.12);
+[data-testid="stColumn"]:nth-child(2) [class*="st-key-dish_"]{animation-delay:.12s}
+[data-testid="stColumn"]:nth-child(3) [class*="st-key-dish_"]{animation-delay:.24s}
+[class*="st-key-dish_"]:hover{
+  translate:0 -8px;border-color:rgba(228,67,45,.4)!important;
+  box-shadow:0 22px 42px rgba(20,54,40,.16);
 }
-section.main [data-testid="stImage"]{
-  overflow:hidden;
-  border-radius:18px;
-  margin-bottom:8px;
+[class*="st-key-dish_"] [data-testid="stImage"],
+[class*="st-key-dish_"] [data-testid="stImageContainer"]{overflow:hidden;border-radius:18px}
+[class*="st-key-dish_"] img{
+  width:100%;height:215px;object-fit:cover;border-radius:18px;
+  transition:transform .6s cubic-bezier(.2,.8,.2,1),filter .35s;
 }
-section.main [data-testid="stImage"] img{
-  width:100%;
-  height:215px;
-  object-fit:cover;
-  border-radius:18px;
-  transition:transform .5s cubic-bezier(.2,.8,.2,1),filter .35s ease;
+[class*="st-key-dish_"]:hover img{transform:scale(1.09) rotate(1deg);filter:saturate(1.18)}
+[class*="st-key-dish_"] .dish-placeholder{height:215px}
+[class*="st-key-dish_"] h3{color:#153d2f;line-height:1.25}
+.dish-price{
+  display:inline-block;padding:5px 14px;border-radius:999px;background:#fdebe6;color:#c83f2b;
 }
-section.main [data-testid="stVerticalBlockBorderWrapper"]:hover [data-testid="stImage"] img{
-  transform:scale(1.055);
-  filter:saturate(1.13) contrast(1.025);
+[class*="st-key-dish_"]:hover .dish-price{animation:pop .5s ease}
+[data-testid="stMain"] button[kind="primary"]{
+  position:relative;overflow:hidden;border:0;border-radius:14px;min-height:44px;font-weight:700;
+  background:linear-gradient(110deg,#e4432d,#ff7a3d,#e4432d);background-size:200% 100%;
+  box-shadow:0 7px 16px rgba(228,67,45,.2);
+  transition:background-position .45s,translate .2s,box-shadow .2s;
 }
-section.main .dish-placeholder{
-  height:215px;
-  border-radius:18px;
-  background:
-    radial-gradient(circle at 80% 15%,rgba(255,194,51,.28),transparent 30%),
-    linear-gradient(135deg,#f8edcf,#e6f0df 65%,#dce9d9);
-  transition:transform .35s ease,filter .35s ease;
+[data-testid="stMain"] button[kind="primary"]:hover{
+  background-position:100% 0;translate:0 -2px;box-shadow:0 12px 24px rgba(228,67,45,.32);
 }
-section.main [data-testid="stVerticalBlockBorderWrapper"]:hover .dish-placeholder{
-  transform:scale(1.025);
-  filter:saturate(1.12);
-}
-section.main .dish-price{
-  display:inline-flex;
-  align-items:center;
-  padding:5px 12px;
-  border-radius:999px;
-  background:rgba(217,74,50,.085);
-  color:#c83f2b;
-  font-size:1.2rem;
-  letter-spacing:-.025em;
-}
-section.main [data-testid="stVerticalBlockBorderWrapper"] h3{
-  color:#153d2f;
-  line-height:1.25;
-  letter-spacing:-.025em;
-}
-section.main [data-testid="stVerticalBlockBorderWrapper"] button[kind="primary"]{
-  min-height:44px;
-  border:0;
-  border-radius:14px;
-  background:linear-gradient(110deg,#e4432d,#f05a3d);
-  box-shadow:0 7px 16px rgba(228,67,45,.17);
-  font-weight:700;
-  transition:transform .2s ease,box-shadow .2s ease,filter .2s ease;
-}
-section.main [data-testid="stVerticalBlockBorderWrapper"] button[kind="primary"]:hover{
-  transform:translateY(-2px);
-  box-shadow:0 11px 22px rgba(228,67,45,.25);
-  filter:brightness(1.04);
-}
-@media(max-width:768px){
-  section.main [data-testid="stImage"] img,
-  section.main .dish-placeholder{height:185px}
-}
-@media(prefers-reduced-motion:reduce){
-  section.main [data-testid="stVerticalBlockBorderWrapper"],
-  section.main [data-testid="stImage"] img,
-  section.main .dish-placeholder,
-  section.main button{transition:none}
-}
+[data-testid="stMain"] button[kind="primary"]:active{scale:.96}
 
 
 /* Hero banner: gentle animated depth and food-inspired accents */
@@ -812,13 +771,62 @@ section.main [data-testid="stVerticalBlockBorderWrapper"] button[kind="primary"]
 
 /* Admin order management */
 .admin-orders-heading{margin:10px 0 18px}
-.admin-orders-heading span{font-size:.72rem;font-weight:800;letter-spacing:.16em;color:#d84b32}
+.admin-orders-heading>span{font-size:.72rem;font-weight:800;letter-spacing:.16em;color:#d84b32}
 .admin-orders-heading h2{font-size:2rem;color:#153d2f;margin:.2rem 0}
 .admin-orders-heading p{color:#65756d;margin:0}
-section.main [data-testid="stMetric"]{padding:16px 18px;border:1px solid rgba(21,61,47,.10);border-radius:18px;background:linear-gradient(145deg,#fff,#f7faf4);box-shadow:0 7px 20px rgba(20,54,40,.045)}
-section.main [data-testid="stMetricLabel"]{color:#587064;font-weight:600}
-section.main [data-testid="stMetricValue"]{color:#153d2f;font-weight:800}
+[data-testid="stMain"] [data-testid="stMetric"]{padding:16px 18px;border:1px solid rgba(21,61,47,.10);border-radius:18px;background:linear-gradient(145deg,#fff,#f7faf4);box-shadow:0 7px 20px rgba(20,54,40,.045)}
+[data-testid="stMain"] [data-testid="stMetricLabel"]{color:#587064;font-weight:600}
+[data-testid="stMain"] [data-testid="stMetricValue"]{color:#153d2f;font-weight:800}
 
+
+/* Page motion */
+[class*="st-key-nav"] [data-testid="stIconMaterial"]{color:#ffc233}
+[data-testid="stSidebar"] button[kind="primary"] [data-testid="stIconMaterial"]{color:#fff}
+[data-testid="stApp"]{
+  background:
+    radial-gradient(circle at 85% 8%,rgba(255,194,51,.14),transparent 30%),
+    radial-gradient(circle at 30% 95%,rgba(228,67,45,.08),transparent 32%),
+    #fffdf8;
+}
+[data-testid="stHeader"]{background:transparent}
+.hero h1 em{
+  background:linear-gradient(100deg,#ffc233 20%,#fff1b8 40%,#ff8a3d 60%,#ffc233 80%);
+  background-size:220% auto;-webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;text-shadow:none;animation:shimmer 5s linear infinite;
+}
+.hero-food i{
+  position:absolute;font-style:normal;font-size:clamp(2rem,4vw,3.4rem);pointer-events:none;
+  filter:drop-shadow(0 10px 14px rgba(0,0,0,.35));animation:float 5s ease-in-out infinite;
+}
+.hero-food i:nth-child(1){right:21%;top:14%}
+.hero-food i:nth-child(2){right:6%;top:38%;animation-delay:-1.2s}
+.hero-food i:nth-child(3){right:27%;bottom:12%;animation-delay:-2.4s}
+.hero-food i:nth-child(4){right:9%;bottom:9%;animation-delay:-3.6s}
+.ticker{
+  display:flex;overflow:hidden;padding:12px 0;margin-bottom:12px;border-radius:999px;white-space:nowrap;
+  background:linear-gradient(100deg,#0f3d2e,#17573f,#0f3d2e);color:#fff;font-weight:600;
+}
+.ticker div{display:flex;flex-shrink:0;animation:marquee 24s linear infinite}
+.ticker span{padding:0 28px}
+.ticker:hover div{animation-play-state:paused}
+.section-heading h2:after{
+  content:"";display:block;height:5px;width:90px;margin-top:6px;border-radius:9px;
+  background:linear-gradient(90deg,#e4432d,#ffc233,#e4432d);background-size:200% auto;
+  animation:shimmer 3s linear infinite;
+}
+@keyframes riseIn{from{opacity:0;transform:translateY(34px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes shimmer{to{background-position:-220% center}}
+@keyframes float{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-16px) rotate(8deg)}}
+@keyframes marquee{to{transform:translateX(-100%)}}
+@keyframes pop{50%{scale:1.14}}
+@media(max-width:768px){
+  .hero-food i:nth-child(1),.hero-food i:nth-child(3){display:none}
+  .hero-food i:nth-child(2){top:6%}
+  [class*="st-key-dish_"] img,[class*="st-key-dish_"] .dish-placeholder{height:185px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*:before,*:after{animation:none!important;transition:none!important}
+}
 </style>""", unsafe_allow_html=True)
 db.init()
 # Lay thuc don tu Supabase
