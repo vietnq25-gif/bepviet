@@ -65,9 +65,13 @@ def grid(names, key):
 
 
 def page_menu():
+    photos = [re.sub(r"\bw=\d+", "w=1500", v[4]) for v in MENU.values()
+              if (v[4] or "").startswith("https://")]
+    slides = "".join(f"<i style=\"background-image:url('{quote(url, safe=':/?&=%.-_')}')\"></i>"
+                     for url in (photos * 4)[:4])
     st.markdown(
         "<section class='hero'>"
-        "<div class='hero-food' aria-hidden='true'><i>🍜</i><i>🥗</i><i>🧋</i><i>🍚</i></div>"
+        f"<div class='hero-slides' aria-hidden='true'>{slides}</div>"
         "<div class='hero-copy'>"
         "<span class='hero-kicker'>BẾP VIỆT · MÓN NGON MỖI NGÀY</span>"
         "<h1>Đói bụng rồi?<br><em>Để Bếp Việt lo.</em></h1>"
@@ -717,21 +721,6 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover{box-shadow:0 12px 28px rgb
   background-size:cover,112% auto;
   animation:heroBackdrop 22s ease-in-out infinite alternate;
 }
-.hero:before{
-  content:"";position:absolute;z-index:-1;right:7%;top:12%;
-  width:clamp(110px,15vw,190px);aspect-ratio:1;border-radius:50%;
-  border:1px solid rgba(255,194,51,.28);
-  box-shadow:0 0 0 14px rgba(255,194,51,.045),0 0 0 30px rgba(255,194,51,.035);
-  animation:heroOrbit 13s ease-in-out infinite;
-  pointer-events:none;
-}
-.hero:after{
-  content:"✦";position:absolute;right:13%;bottom:17%;
-  color:rgba(255,194,51,.7);font-size:clamp(2rem,4vw,3.5rem);
-  text-shadow:0 0 22px rgba(255,194,51,.3);
-  animation:heroSparkle 4s ease-in-out infinite;
-  pointer-events:none;
-}
 .hero-copy{animation:heroCopyEnter .85s cubic-bezier(.2,.8,.2,1) both}
 .hero-kicker{
   padding:8px 13px;border:1px solid rgba(255,194,51,.28);
@@ -747,25 +736,15 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover{box-shadow:0 12px 28px rgb
   0%{background-position:center,48% center}
   100%{background-position:center,58% center}
 }
-@keyframes heroOrbit{
-  0%,100%{transform:translate3d(0,0,0) rotate(0deg);opacity:.65}
-  50%{transform:translate3d(-12px,10px,0) rotate(18deg);opacity:1}
-}
-@keyframes heroSparkle{
-  0%,100%{transform:translateY(0) scale(.85);opacity:.45}
-  50%{transform:translateY(-10px) scale(1.12);opacity:1}
-}
 @keyframes heroCopyEnter{
   from{opacity:0;transform:translateY(18px)}
   to{opacity:1;transform:translateY(0)}
 }
 @media(max-width:768px){
   .hero{min-height:300px;background-size:cover,auto 120%}
-  .hero:before{right:5%;top:7%;width:95px}
-  .hero:after{right:8%;bottom:10%}
 }
 @media(prefers-reduced-motion:reduce){
-  .hero,.hero:before,.hero:after,.hero-copy{animation:none}
+  .hero,.hero-copy{animation:none}
 }
 
 
@@ -780,6 +759,21 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover{box-shadow:0 12px 28px rgb
 
 
 /* Page motion */
+.hero-slides,.hero-slides i,.hero-slides:after{position:absolute;inset:0}
+.hero-slides{z-index:-1}
+.hero-slides:after{
+  content:"";background:linear-gradient(90deg,rgba(10,48,35,.95) 0%,rgba(10,48,35,.78) 48%,rgba(10,48,35,.1) 100%);
+}
+.hero-slides i{background:center/cover;opacity:0;animation:slideShow 20s linear -1s infinite}
+.hero-slides i:nth-child(2){animation-delay:4s}
+.hero-slides i:nth-child(3){animation-delay:9s}
+.hero-slides i:nth-child(4){animation-delay:14s}
+@keyframes slideShow{
+  0%{opacity:0;transform:scale(1)}
+  5%,25%{opacity:1}
+  30%{opacity:0;transform:scale(1.14)}
+  100%{opacity:0;transform:scale(1.14)}
+}
 [class*="st-key-nav"] [data-testid="stIconMaterial"]{color:#ffc233}
 [data-testid="stSidebar"] button[kind="primary"] [data-testid="stIconMaterial"]{color:#fff}
 [data-testid="stApp"]{
@@ -794,14 +788,6 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover{box-shadow:0 12px 28px rgb
   background-size:220% auto;-webkit-background-clip:text;background-clip:text;
   -webkit-text-fill-color:transparent;text-shadow:none;animation:shimmer 5s linear infinite;
 }
-.hero-food i{
-  position:absolute;font-style:normal;font-size:clamp(2rem,4vw,3.4rem);pointer-events:none;
-  filter:drop-shadow(0 10px 14px rgba(0,0,0,.35));animation:float 5s ease-in-out infinite;
-}
-.hero-food i:nth-child(1){right:21%;top:14%}
-.hero-food i:nth-child(2){right:6%;top:38%;animation-delay:-1.2s}
-.hero-food i:nth-child(3){right:27%;bottom:12%;animation-delay:-2.4s}
-.hero-food i:nth-child(4){right:9%;bottom:9%;animation-delay:-3.6s}
 .ticker{
   display:flex;overflow:hidden;padding:12px 0;margin-bottom:12px;border-radius:999px;white-space:nowrap;
   background:linear-gradient(100deg,#0f3d2e,#17573f,#0f3d2e);color:#fff;font-weight:600;
@@ -816,12 +802,9 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover{box-shadow:0 12px 28px rgb
 }
 @keyframes riseIn{from{opacity:0;transform:translateY(34px) scale(.96)}to{opacity:1;transform:none}}
 @keyframes shimmer{to{background-position:-220% center}}
-@keyframes float{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-16px) rotate(8deg)}}
 @keyframes marquee{to{transform:translateX(-100%)}}
 @keyframes pop{50%{scale:1.14}}
 @media(max-width:768px){
-  .hero-food i:nth-child(1),.hero-food i:nth-child(3){display:none}
-  .hero-food i:nth-child(2){top:6%}
   [class*="st-key-dish_"] img,[class*="st-key-dish_"] .dish-placeholder{height:185px}
 }
 @media(prefers-reduced-motion:reduce){
