@@ -826,7 +826,7 @@ with st.sidebar:
     for name, (_, icon) in PAGES.items():
         if name == "Quản trị" and st.session_state.role not in {"admin", "staff"}:
             continue
-        label = f"{name} ({count})" if name == "Giỏ hàng" and count else name
+        label = f"{name} ({count})" if name == "Giỏ hàng" and count else name.replace("Chatbot", "Hỗ trợ")
         st.button(label, key="nav" + name, icon=f":material/{icon}:", on_click=go, args=(name,),
                   type="primary" if st.session_state.page == name else "secondary",
                   use_container_width=True)
